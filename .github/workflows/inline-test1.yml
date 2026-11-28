@@ -11,12 +11,15 @@ jobs:
       - name: Merge CSS and JS into test1.html
         run: |
           python3 - <<'PY'
-          import re
           html = open('test1.html', encoding='utf-8').read()
           css = open('style.css', encoding='utf-8').read()
           js = open('script.js', encoding='utf-8').read()
-          html = re.sub(r'<link[^>]*href="style\\.css"[^>]*>', lambda m: '<style>\n' + css.rstrip('\n') + '\n</style>', html)
-          html = re.sub(r'<script[^>]*src="script\\.js"[^>]*>\\s*</script>', lambda m: '<script>\n' + js.rstrip('\n') + '\n</script>', html)
+          link = '<link rel="stylesheet" href="style.css" />'
+          tag = '<script src="script.js"></script>'
+          assert link in html, 'link tag not found'
+          assert tag in html, 'script tag not found'
+          html = html.replace(link, '<style>\n' + css.rstrip('\n') + '\n</style>')
+          html = html.replace(tag, '<script>\n' + js.rstrip('\n') + '\n</script>')
           open('test1.html', 'w', encoding='utf-8').write(html)
           print('merged bytes', len(html.encode('utf-8')))
           PY
