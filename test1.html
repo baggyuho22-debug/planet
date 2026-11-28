@@ -5,7 +5,896 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#000000" />
 <title>GAME</title>
-<link rel="stylesheet" href="style.css" />
+<style>
+:root {
+  --bg: #000000;
+  --fg: #f4f4f4;
+  --dim: rgba(244, 244, 244, 0.45);
+  --line: rgba(244, 244, 244, 0.18);
+  --earth: min(54vmin, 320px);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Helvetica Neue", Arial, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* 첫 화면: 검은 배경 위의 스타트 화면 */
+#start-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(120% 90% at 50% 45%, #0a0a0a 0%, #000 60%);
+  transition: opacity 520ms ease, visibility 520ms;
+  z-index: 2;
+}
+
+#start-screen.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* 별이 흩뿌려진 밤하늘 */
+#start-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.8;
+  background-image:
+    radial-gradient(1.2px 1.2px at 24px 36px, rgba(255, 255, 255, 0.5), transparent 60%),
+    radial-gradient(1px 1px at 104px 88px, rgba(255, 255, 255, 0.3), transparent 60%),
+    radial-gradient(1.5px 1.5px at 168px 26px, rgba(255, 255, 255, 0.36), transparent 60%),
+    radial-gradient(1px 1px at 62px 158px, rgba(255, 255, 255, 0.24), transparent 60%),
+    radial-gradient(1.1px 1.1px at 196px 132px, rgba(255, 255, 255, 0.28), transparent 60%);
+  background-size: 232px 188px, 268px 224px, 316px 262px, 244px 208px, 288px 246px;
+}
+
+/* 지구가 화면 정중앙에 오도록, 이 박스만 정확히 지구 크기로 잡는다 */
+#stage {
+  position: relative;
+  width: var(--earth);
+  height: var(--earth);
+  animation: rise 1000ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.globe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.globe .halo-outer {
+  fill: url(#haloOuter);
+  animation: breathe 9s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+
+.globe .halo-inner {
+  fill: url(#haloInner);
+  animation: breathe 7s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50%      { opacity: 1;    transform: scale(1.04); }
+}
+
+/* 지구 위: 타이틀 */
+.title-block {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: clamp(22px, 5vh, 46px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.mark {
+  margin: 0 0 0 0.22em; /* letter-spacing 보정 */
+  font-size: clamp(1.9rem, 7vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-shadow: 0 0 34px rgba(255, 255, 255, 0.16);
+}
+
+.rule {
+  width: clamp(120px, 30vw, 220px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line), transparent);
+}
+
+/* 지구 아래: 태그라인 + 시작 버튼 */
+.action-block {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: clamp(22px, 4.5vh, 46px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.tagline {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.42em;
+  color: var(--dim);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.start-btn {
+  padding: 15px 40px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em; /* letter-spacing으로 밀린 오른쪽 여백 보정 */
+  white-space: nowrap;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid rgba(244, 244, 244, 0.35);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 120ms ease;
+}
+
+.start-btn:hover,
+.start-btn:focus-visible {
+  background: var(--fg);
+  color: #000;
+  border-color: var(--fg);
+  outline: none;
+}
+
+.start-btn:active { transform: scale(0.98); }
+
+.hint {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.66rem;
+  letter-spacing: 0.24em;
+  color: rgba(244, 244, 244, 0.28);
+  white-space: nowrap;
+}
+
+/* 함께 플레이 (공유 방) */
+.room-block {
+  position: absolute;
+  top: clamp(16px, 3vh, 26px);
+  right: clamp(16px, 4vw, 26px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.room-btn,
+.room-join-btn {
+  padding: 9px 16px;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid rgba(244, 244, 244, 0.22);
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.room-btn:hover,
+.room-btn:focus-visible,
+.room-join-btn:hover,
+.room-join-btn:focus-visible {
+  color: var(--fg);
+  border-color: rgba(244, 244, 244, 0.6);
+  outline: none;
+}
+
+.room-btn:disabled { opacity: 0.4; cursor: default; }
+
+.room-input {
+  width: 76px;
+  padding: 8px 6px;
+  font: inherit;
+  font-size: 0.66rem;
+  letter-spacing: 0.22em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(244, 244, 244, 0.22);
+  border-radius: 2px;
+}
+
+.room-input::placeholder { color: rgba(244, 244, 244, 0.28); letter-spacing: 0.1em; }
+
+.room-chip {
+  position: absolute;
+  top: clamp(16px, 3vh, 26px);
+  left: clamp(16px, 4vw, 26px);
+  z-index: 6;
+  padding: 8px 12px;
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(244, 244, 244, 0.3);
+  border-radius: 10px;
+}
+
+/* 게임 화면 (스타트 이후) */
+#game-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  opacity: 0;
+  transition: opacity 520ms 120ms ease;
+  z-index: 1;
+  pointer-events: none;
+}
+
+#game-screen.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.play-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+/* 툰 스타일 지구 (누를 수 있는 버튼) */
+.earth-btn {
+  width: min(46vmin, 250px);
+  height: min(46vmin, 250px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease;
+}
+
+.earth-btn:hover { transform: scale(1.03); }
+.earth-btn:active { transform: scale(0.94); }
+
+.earth-btn:focus-visible {
+  outline: 2px dashed rgba(244, 244, 244, 0.45);
+  outline-offset: 10px;
+}
+
+.toon-earth {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 행성 + 주변을 도는 소행성 */
+.planet-stage {
+  position: relative;
+  display: block;
+  margin-bottom: 20px;
+}
+
+.asteroid-field {
+  position: absolute;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.asteroid-orbit {
+  position: absolute;
+  inset: 0;
+  animation: orbit var(--dur, 18s) linear infinite;
+  animation-delay: var(--delay, 0s);
+  animation-direction: var(--dir, normal);
+}
+
+.asteroid {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - var(--r, 52%));
+  width: var(--size, 20px);
+  height: var(--size, 20px);
+  margin-left: calc(var(--size, 20px) / -2);
+  margin-top: calc(var(--size, 20px) / -2);
+}
+
+.asteroid svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+@keyframes orbit {
+  to { transform: rotate(360deg); }
+}
+
+/* 장착 소행성 슬롯 3칸 (빈 칸은 점선) */
+.equip-slots {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.equip-slot {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed rgba(244, 244, 244, 0.22);
+  border-radius: 9px;
+}
+
+.equip-slot.is-filled {
+  border: 2px solid rgba(244, 244, 244, 0.35);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 3px;
+}
+
+.equip-slot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* 숫자판 */
+.scoreboard {
+  min-width: 134px;
+  padding: 8px 26px 10px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 3px solid rgba(244, 244, 244, 0.9);
+  border-radius: 14px;
+  box-shadow: 0 5px 0 rgba(244, 244, 244, 0.9);
+}
+
+.scoreboard .score {
+  display: inline-block;
+  font-size: clamp(1.7rem, 6vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreboard.is-bump .score { animation: bump 180ms ease; }
+
+@keyframes bump {
+  50% { transform: scale(1.25); }
+}
+
+.play-hint {
+  margin: 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  color: rgba(244, 244, 244, 0.32);
+}
+
+.back-btn {
+  position: absolute;
+  bottom: clamp(20px, 4vh, 34px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 24px;
+  font: inherit;
+  font-size: 0.66rem;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  white-space: nowrap;
+  color: rgba(244, 244, 244, 0.55);
+  background: transparent;
+  border: 1px solid rgba(244, 244, 244, 0.16);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.back-btn:hover,
+.back-btn:focus-visible {
+  color: var(--fg);
+  border-color: rgba(244, 244, 244, 0.5);
+  outline: none;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition-duration: 1ms !important; }
+  .cutscene-streak { display: none; }
+  .cutscene.is-reveal .cutscene-reveal { opacity: 1; transform: none; }
+}
+/* ---------- 스킨 버튼 / 패널 / 획득 토스트 ---------- */
+.earth-btn,
+.toon-earth,
+.card svg { overflow: visible; }
+
+/* 우측 상단 버튼 묶음 (스킨 → 상점 순서) */
+.top-buttons {
+  position: absolute;
+  top: clamp(16px, 3vh, 26px);
+  right: clamp(16px, 4vw, 26px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hud-btn {
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 3px solid rgba(244, 244, 244, 0.9);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(244, 244, 244, 0.9);
+  cursor: pointer;
+  transition: transform 120ms ease, background 160ms ease;
+}
+
+.hud-btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+.hud-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(244, 244, 244, 0.9);
+}
+
+/* 공통 패널 (스킨 · 상점 · 인벤토리) */
+.panel[hidden] { display: none; }
+
+.panel {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(18px, 4vh, 32px);
+  background: #000;
+  overflow-y: auto;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+}
+
+.panel-close {
+  width: 38px;
+  height: 38px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid rgba(244, 244, 244, 0.5);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.panel-close:hover { border-color: #fff; }
+
+.shop-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 3px solid rgba(244, 244, 244, 0.28);
+  border-radius: 16px;
+}
+
+.shop-item svg {
+  width: 62px;
+  height: 62px;
+  flex: 0 0 auto;
+}
+
+.shop-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-name {
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.shop-desc {
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: rgba(244, 244, 244, 0.55);
+}
+
+.shop-price {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffd479;
+}
+
+.shop-odds {
+  font-size: 0.58rem;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: rgba(244, 244, 244, 0.38);
+}
+
+/* 인벤토리 */
+.inv-note {
+  margin: 0;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: rgba(244, 244, 244, 0.45);
+}
+
+.inv-empty {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  color: rgba(244, 244, 244, 0.4);
+}
+
+.buy-btn {
+  padding: 10px 16px;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  color: #000;
+  background: #7ed957;
+  border: 3px solid #0e2233;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.buy-btn:disabled {
+  color: rgba(244, 244, 244, 0.4);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(244, 244, 244, 0.2);
+  cursor: default;
+}
+
+/* 포션 지속시간 표시 */
+.buff-chip {
+  position: absolute;
+  right: clamp(16px, 4vw, 26px);
+  bottom: calc(clamp(16px, 4vw, 26px) + 52px);
+  z-index: 5;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #000;
+  background: #7ed957;
+  border-radius: 999px;
+}
+
+.buff-chip.is-on { display: flex; }
+
+/* ---------- 소행성 뽑기 컷씬 ---------- */
+.cutscene[hidden] { display: none; }
+
+.cutscene {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* 흰 섬광 */
+.cutscene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cutscene.is-reveal::after { animation: flash 420ms ease-out; }
+
+@keyframes flash {
+  0% { opacity: 0.5; }
+  100% { opacity: 0; }
+}
+
+/* 화면을 가로지르는 유성 */
+.cutscene-streak {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  background: #fff3d6;
+  box-shadow: 0 0 18px 6px rgba(255, 196, 120, 0.65);
+  opacity: 0;
+}
+
+.cutscene-streak::after {
+  content: "";
+  position: absolute;
+  right: 60%;
+  top: 50%;
+  width: 190px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 999px;
+  background: linear-gradient(270deg, rgba(255, 210, 140, 0.95), rgba(255, 210, 140, 0));
+}
+
+.cutscene.is-playing .cutscene-streak {
+  animation: streakFly 780ms cubic-bezier(0.25, 0.6, 0.3, 1) forwards;
+}
+
+@keyframes streakFly {
+  0% { transform: translate(-52vw, 52vh) rotate(-32deg); opacity: 0; }
+  14% { opacity: 1; }
+  74% { transform: translate(-2vw, 2vh) rotate(-32deg); opacity: 1; }
+  100% { transform: translate(8vw, -8vh) rotate(-32deg) scale(0.4); opacity: 0; }
+}
+
+.cutscene-reveal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transform: scale(0.85);
+}
+
+.cutscene.is-reveal .cutscene-reveal {
+  animation: revealPop 540ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes revealPop {
+  0% { opacity: 0; transform: scale(0.4) rotate(-12deg); }
+  65% { opacity: 1; transform: scale(1.08) rotate(3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.cutscene-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.cutscene-icon {
+  position: relative;
+  width: 132px;
+  height: 132px;
+}
+
+.cutscene-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.cutscene-rank {
+  position: relative;
+  margin: 10px 0 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+
+.cutscene-name {
+  position: relative;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.cutscene-hint {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 0.64rem;
+  letter-spacing: 0.2em;
+  color: rgba(244, 244, 244, 0.35);
+}
+
+/* 카드 그리드 (스킨 · 인벤토리 공통) */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px 8px;
+  font: inherit;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.05);
+  border: 3px solid rgba(244, 244, 244, 0.28);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+
+.card svg {
+  width: 54px;
+  height: 54px;
+}
+
+.card-title {
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  color: rgba(244, 244, 244, 0.75);
+}
+
+.card-meta {
+  min-height: 1.5em;
+  font-size: 0.58rem;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: rgba(244, 244, 244, 0.45);
+}
+
+.card:hover:not(.is-locked) {
+  border-color: rgba(244, 244, 244, 0.8);
+  transform: translateY(-2px);
+}
+
+.card.is-equipped {
+  border-color: #7ed957;
+  box-shadow: 0 0 0 2px rgba(126, 217, 87, 0.25) inset;
+}
+
+.card.is-locked {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.card.is-locked svg { filter: grayscale(1); }
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  z-index: 8;
+  transform: translate(-50%, 14px);
+  padding: 10px 20px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #000;
+  background: #fff;
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity 200ms ease, transform 200ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.toast.is-show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 운석 화폐 (우측 하단) */
+.meteor-hud {
+  position: absolute;
+  right: clamp(16px, 4vw, 26px);
+  bottom: clamp(16px, 4vw, 26px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 3px solid rgba(244, 244, 244, 0.9);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(244, 244, 244, 0.9);
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.meteor-hud svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.meteor-hud .unit {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(244, 244, 244, 0.6);
+}
+/* 오프라인 단일 파일: 서버가 필요한 '함께 플레이'는 숨김 */
+.room-block { display: none !important; }
+#room-chip { display: none !important; }
+</style>
 </head>
 <body>
   <section id="start-screen" aria-label="시작 화면">
@@ -637,6 +1526,849 @@
     <svg viewBox="0 0 64 64" aria-hidden="true"><use href="" /></svg>
   </template>
 
-  <script src="script.js"></script>
+  <script>
+  /* ---------- DOM ---------- */
+  const el = (id) => document.getElementById(id);
+
+  const startScreen = el('start-screen');
+  const gameScreen = el('game-screen');
+  const startBtn = el('start-btn');
+  const backBtn = el('back-btn');
+  const earthBtn = el('earth-btn');
+  const scoreboard = el('scoreboard');
+  const scoreEl = el('score');
+  const meteorEl = el('meteor-count');
+  const planetUse = el('planet-use');
+  const buffChip = el('buff-chip');
+  const buffTime = el('buff-time');
+  const toastEl = el('toast');
+  const asteroidField = el('asteroid-field');
+  const equipSlots = el('equip-slots');
+
+  const buyBtn = el('buy-btn');
+  const rollBtn = el('roll-btn');
+  const astCount = el('ast-count');
+  const invEquipped = el('inv-equipped');
+
+  const cutscene = el('cutscene');
+  const cutIcon = el('cutscene-icon');
+  const cutGlow = el('cutscene-glow');
+  const cutRank = el('cutscene-rank');
+  const cutName = el('cutscene-name');
+
+  const templates = {
+    card: el('tpl-card'),
+    orbit: el('tpl-orbit'),
+    slot: el('tpl-slot'),
+    asteroidIcon: el('tpl-asteroid-icon')
+  };
+
+  const roomChip = el('room-chip');
+  const roomInput = el('room-code');
+  const createRoomBtn = el('create-room');
+  const joinRoomBtn = el('join-room');
+
+  /* 함께 플레이 상태 (방에 들어가면 점수·운석·행성을 서버와 공유) */
+  const net = {
+    active: false,
+    code: '',
+    players: 0,
+    signature: '',
+    queue: 0,
+    sending: false,
+    timer: null,
+    flushTimer: null,
+    clientId: sessionStorage.getItem('room-client') || Math.random().toString(36).slice(2, 10)
+  };
+  sessionStorage.setItem('room-client', net.clientId);
+
+  /* 패널은 같은 구조(헤더 + 닫기 + 내용)를 공유한다 */
+  const panels = {
+    skin: { panel: el('skin-panel'), btn: el('skin-btn'), close: el('skin-close'), grid: el('skin-grid') },
+    shop: { panel: el('shop-panel'), btn: el('shop-btn'), close: el('shop-close') },
+    inv: { panel: el('inv-panel'), btn: el('inv-btn'), close: el('inv-close'), grid: el('inv-grid') }
+  };
+
+  /* ---------- 데이터 ---------- */
+  const STORAGE_KEY = 'planet-skin-save-v1';
+  const POTION_COST = 100;
+  const POTION_MS = 5 * 60 * 1000; /* 5분 */
+  const ASTEROID_COST = 200;
+  const MAX_EQUIPPED_ASTEROIDS = 3;
+
+  /* score / meteors: 클릭당 추가량, drop: 획득 확률 보정(소수) */
+  const PLANETS = [
+    { id: 'mercury', name: '수성', score: 1, meteors: 0, drop: 0 },
+    { id: 'venus', name: '금성', score: 0, meteors: 1, drop: 0 },
+    { id: 'earth', name: '지구', score: 0, meteors: 0, drop: 0 },
+    { id: 'mars', name: '화성', score: 0, meteors: 0, drop: 0.005 },
+    { id: 'jupiter', name: '목성', score: 2, meteors: 0, drop: 0 },
+    { id: 'saturn', name: '토성', score: 0, meteors: 2, drop: 0 },
+    { id: 'uranus', name: '천왕성', score: 0, meteors: 0, drop: 0.003 },
+    { id: 'neptune', name: '해왕성', score: 1, meteors: 1, drop: 0 }
+  ];
+
+  /* 등급별 소행성 (rate 합 = 100) */
+  const ASTEROIDS = [
+    { id: 'normal', rank: '일반', name: '조약돌', rate: 50, size: 16,
+      score: 1, meteors: 0, drop: 0, potion: 0 },
+    { id: 'rare', rank: '희귀', name: '서리파편', rate: 30, size: 18,
+      score: 0, meteors: 1, drop: 0, potion: 0 },
+    { id: 'epic', rank: '에픽', name: '보랏빛 결정', rate: 10, size: 20,
+      score: 0, meteors: 0, drop: 0.002, potion: 0 },
+    { id: 'legendary', rank: '전설', name: '황금 균열', rate: 5, size: 21,
+      score: 0, meteors: 0, drop: 0, potion: 30000 },
+    { id: 'mythic', rank: '신화', name: '핏빛 가시', rate: 3, size: 23,
+      score: 2, meteors: 0, drop: 0, potion: 0 },
+    { id: 'cosmic', rank: '우주', name: '성운 고리', rate: 2, size: 25,
+      score: 0, meteors: 1, drop: 0.001, potion: 0 }
+  ];
+
+  const RANK_COLORS = {
+    normal: '#a39788',
+    rare: '#7fb8e8',
+    epic: '#a86bff',
+    legendary: '#ffb347',
+    mythic: '#e0475c',
+    cosmic: '#8fd8ff'
+  };
+
+  /* ---------- 상태 ---------- */
+  const state = {
+    owned: new Set(['earth']),
+    equippedPlanet: 'earth',
+    score: 0,
+    meteors: 0,
+    buffUntil: 0, /* 포션 종료 시각 (ms) */
+    asteroidCounts: Object.fromEntries(ASTEROIDS.map((a) => [a.id, 0])),
+    equippedAsteroids: []
+  };
+
+  let toastTimer = null;
+  let cutRevealTimer = null;
+  let cutCloseTimer = null;
+
+  /* ---------- 작은 도우미 ---------- */
+  const cloneTemplate = (template) => template.content.firstElementChild.cloneNode(true);
+  const byId = (list, id) => list.find((item) => item.id === id);
+  const isNumber = (value) => typeof value === 'number' && isFinite(value);
+  const toCount = (value, fallback) => (isNumber(value) && value > 0 ? Math.floor(value) : fallback);
+  const isPotionActive = () => state.buffUntil > Date.now();
+
+  const emptyBonuses = () => ({ score: 0, meteors: 0, drop: 0, potion: 0 });
+  const planetBonus = () => byId(PLANETS, state.equippedPlanet) || byId(PLANETS, 'earth');
+  const asteroidBonuses = () => sumBonuses(state.equippedAsteroids.map((id) => byId(ASTEROIDS, id)));
+
+  function sumBonuses(items) {
+    return items.reduce((total, item) => {
+      if (!item) return total;
+      total.score += item.score || 0;
+      total.meteors += item.meteors || 0;
+      total.drop += item.drop || 0;
+      total.potion += item.potion || 0;
+      return total;
+    }, emptyBonuses());
+  }
+
+  function formatBonuses(bonus, fallback) {
+    const parts = [];
+    if (bonus.score) parts.push('점수 +' + bonus.score);
+    if (bonus.meteors) parts.push('운석 +' + bonus.meteors);
+    if (bonus.drop) parts.push('획득률 +' + (bonus.drop * 100).toFixed(1) + '%p');
+    if (bonus.potion) parts.push('포션 +' + Math.round(bonus.potion / 1000) + 's');
+    return parts.length > 0 ? parts.join(' · ') : fallback;
+  }
+
+  const asteroidTypeCount = () =>
+    ASTEROIDS.filter((a) => (state.asteroidCounts[a.id] || 0) > 0).length;
+
+  function restartAnimation(node, className) {
+    node.classList.remove(className);
+    void node.offsetWidth; /* 애니메이션 재시작 */
+    node.classList.add(className);
+  }
+
+  function addScore(amount) {
+    state.score += amount;
+    scoreEl.textContent = String(state.score);
+  }
+
+  function addMeteors(amount) {
+    state.meteors += amount;
+    meteorEl.textContent = String(state.meteors);
+  }
+
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('is-show'), 1900);
+  }
+
+  /* ---------- 저장 / 불러오기 ---------- */
+  function saveState() {
+    if (net.active) return; /* 방 상태는 서버가 저장한다 */
+
+    const data = {
+      owned: [...state.owned],
+      equipped: state.equippedPlanet,
+      score: state.score,
+      meteors: state.meteors,
+      buffUntil: state.buffUntil,
+      asteroids: state.asteroidCounts,
+      equippedAsteroids: state.equippedAsteroids.slice()
+    };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (error) {
+      /* 시크릿 모드 등 저장이 막힌 환경에서는 조용히 넘어간다 */
+    }
+  }
+
+  function readSave() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function loadState() {
+    const saved = readSave();
+    if (!saved || typeof saved !== 'object') return;
+
+    if (Array.isArray(saved.owned)) {
+      saved.owned.forEach((id) => {
+        if (byId(PLANETS, id)) state.owned.add(id);
+      });
+    }
+    state.owned.add('earth'); /* 지구는 항상 보유 */
+
+    state.score = toCount(saved.score, 0);
+    state.meteors = toCount(saved.meteors, 0);
+    if (isNumber(saved.buffUntil)) state.buffUntil = saved.buffUntil;
+
+    /* 구버전 세이브(배열)도 개수로 변환해서 호환 */
+    if (Array.isArray(saved.asteroids)) {
+      saved.asteroids.forEach((id) => {
+        if (state.asteroidCounts[id] !== undefined) state.asteroidCounts[id] += 1;
+      });
+    } else if (saved.asteroids && typeof saved.asteroids === 'object') {
+      Object.keys(state.asteroidCounts).forEach((id) => {
+        state.asteroidCounts[id] = toCount(saved.asteroids[id], 0);
+      });
+    }
+
+    if (Array.isArray(saved.equippedAsteroids)) {
+      saved.equippedAsteroids.forEach((id) => {
+        const ownedCount = state.asteroidCounts[id] || 0;
+        if (ownedCount > 0 &&
+            !state.equippedAsteroids.includes(id) &&
+            state.equippedAsteroids.length < MAX_EQUIPPED_ASTEROIDS) {
+          state.equippedAsteroids.push(id);
+        }
+      });
+    }
+
+    const savedPlanet = byId(PLANETS, saved.equipped);
+    if (savedPlanet && state.owned.has(savedPlanet.id)) {
+      state.equippedPlanet = savedPlanet.id;
+    }
+  }
+
+  /* ---------- 렌더링 ---------- */
+  function asteroidIcon(id) {
+    const node = cloneTemplate(templates.asteroidIcon);
+    node.querySelector('use').setAttribute('href', '#asteroid-' + id);
+    return node;
+  }
+
+  function createCard(options) {
+    const node = cloneTemplate(templates.card);
+    const metas = Array.from(node.querySelectorAll('[data-field="meta"]'));
+
+    node.querySelector('svg').setAttribute('viewBox', options.viewBox);
+    node.querySelector('use').setAttribute('href', options.icon);
+    node.querySelector('[data-field="title"]').textContent = options.title;
+    node.setAttribute('aria-label', options.label);
+
+    metas.forEach((meta, index) => {
+      const text = (options.meta && options.meta[index]) || '';
+      if (text) meta.textContent = text;
+      else meta.remove();
+    });
+
+    node.classList.toggle('is-locked', Boolean(options.locked));
+    node.classList.toggle('is-equipped', Boolean(options.equipped));
+    if (options.locked) node.disabled = true;
+
+    Object.assign(node.dataset, options.dataset || {});
+    return node;
+  }
+
+  function renderSkinGrid() {
+    panels.skin.grid.replaceChildren(...PLANETS.map((planet) => {
+      const owned = state.owned.has(planet.id);
+      const effect = formatBonuses(planet, '기본');
+      return createCard({
+        viewBox: '0 0 200 200',
+        icon: '#planet-' + planet.id,
+        title: owned ? planet.name : '???',
+        meta: [effect],
+        locked: !owned,
+        equipped: state.equippedPlanet === planet.id,
+        label: owned ? planet.name + ', ' + effect : '미보유 행성, ' + effect,
+        dataset: { planet: planet.id }
+      });
+    }));
+  }
+
+  function renderInventory() {
+    invEquipped.textContent = String(state.equippedAsteroids.length);
+
+    if (asteroidTypeCount() === 0) {
+      const note = document.createElement('p');
+      note.className = 'inv-empty';
+      note.textContent = '아직 소행성이 없습니다.';
+      note.append(document.createElement('br'), '상점에서 소행성을 뽑아보세요.');
+      panels.inv.grid.replaceChildren(note);
+      return;
+    }
+
+    panels.inv.grid.replaceChildren(...ASTEROIDS.map((asteroid) => {
+      const count = state.asteroidCounts[asteroid.id] || 0;
+      const equipped = state.equippedAsteroids.includes(asteroid.id);
+      const effect = formatBonuses(asteroid, '효과 없음');
+      const status = count === 0
+        ? '미보유'
+        : (equipped ? '장착 중' : '보관 중') + ' · ×' + count;
+
+      return createCard({
+        viewBox: '0 0 64 64',
+        icon: '#asteroid-' + asteroid.id,
+        title: asteroid.name,
+        meta: [asteroid.rank + ' · ' + effect, status],
+        locked: count === 0,
+        equipped: equipped,
+        label: asteroid.name + ', ' + asteroid.rank + ' 등급, ' + effect + ', ' + status,
+        dataset: { ast: asteroid.id }
+      });
+    }));
+  }
+
+  function renderShop() {
+    setButtonState(buyBtn, state.meteors >= POTION_COST, '구매', '운석 부족');
+    setButtonState(rollBtn, state.meteors >= ASTEROID_COST, '뽑기', '운석 부족');
+    astCount.textContent = String(asteroidTypeCount());
+  }
+
+  function setButtonState(button, enabled, label, disabledLabel) {
+    button.disabled = !enabled;
+    button.textContent = enabled ? label : disabledLabel;
+  }
+
+  /* 장착한 소행성을 행성 주변 궤도에 배치 */
+  function renderAsteroids() {
+    asteroidField.replaceChildren(...state.equippedAsteroids.map((id, index) => {
+      const meta = byId(ASTEROIDS, id);
+      const node = cloneTemplate(templates.orbit);
+
+      node.style.setProperty('--r', (40 + (index % 3) * 4) + '%');
+      node.style.setProperty('--dur', (15 + (index % 4) * 3.5) + 's');
+      node.style.setProperty('--delay', -(index * 2.4) + 's');
+      node.style.setProperty('--dir', index % 2 === 0 ? 'normal' : 'reverse');
+      node.querySelector('.asteroid').style.setProperty('--size', (meta.size + (index % 2) * 2) + 'px');
+      node.querySelector('use').setAttribute('href', '#asteroid-' + id);
+      return node;
+    }));
+  }
+
+  /* 게임 화면 하단 3칸 슬롯 (빈 칸은 점선) */
+  function renderEquipSlots() {
+    const slots = [];
+
+    for (let index = 0; index < MAX_EQUIPPED_ASTEROIDS; index += 1) {
+      const id = state.equippedAsteroids[index];
+      const node = cloneTemplate(templates.slot);
+
+      if (id) {
+        node.classList.add('is-filled');
+        node.setAttribute('aria-label', byId(ASTEROIDS, id).name + ' 장착');
+        node.querySelector('use').setAttribute('href', '#asteroid-' + id);
+      } else {
+        node.setAttribute('aria-label', '빈 슬롯');
+        node.querySelector('svg').remove();
+      }
+      slots.push(node);
+    }
+
+    equipSlots.replaceChildren(...slots);
+  }
+
+  function renderAsteroidViews() {
+    renderAsteroids();
+    renderEquipSlots();
+  }
+
+  function renderAll() {
+    planetUse.setAttribute('href', '#planet-' + state.equippedPlanet);
+    scoreEl.textContent = String(state.score);
+    meteorEl.textContent = String(state.meteors);
+    renderSkinGrid();
+    renderAsteroidViews();
+    renderInventory();
+    renderShop();
+    updateBuffUI();
+  }
+
+  function updateBuffUI() {
+    const left = state.buffUntil - Date.now();
+    if (left <= 0) {
+      buffChip.classList.remove('is-on');
+      return;
+    }
+    const seconds = Math.ceil(left / 1000);
+    buffTime.textContent =
+      String(Math.floor(seconds / 60)).padStart(2, '0') + ':' +
+      String(seconds % 60).padStart(2, '0');
+    buffChip.classList.add('is-on');
+  }
+
+  /* ---------- 게임 동작 ---------- */
+  function handlePlanetClick() {
+    const planet = planetBonus();
+    const asteroid = asteroidBonuses();
+    const multiplier = isPotionActive() ? 2 : 1;
+
+    addScore((1 + planet.score + asteroid.score) * multiplier);
+    addMeteors((1 + planet.meteors + asteroid.meteors) * multiplier);
+
+    restartAnimation(scoreboard, 'is-bump');
+
+    /* 함께 플레이: 클릭을 모아 서버에 보내고 결과는 동기화로 받는다 */
+    if (net.active) {
+      queueClick();
+      return;
+    }
+
+    /* 1% + 장착 보너스 확률로 미보유 행성 획득 */
+    if (Math.random() < 0.01 + planet.drop + asteroid.drop) grantRandomPlanet();
+
+    saveState();
+  }
+
+  function grantRandomPlanet() {
+    const locked = PLANETS.filter((planet) => !state.owned.has(planet.id));
+    if (locked.length === 0) return;
+
+    const won = locked[Math.floor(Math.random() * locked.length)];
+    state.owned.add(won.id);
+    renderSkinGrid();
+    showToast(won.name + ' 획득!');
+  }
+
+  function equipPlanet(id) {
+    if (net.active) {
+      roomAction('equipPlanet', { id });
+      return;
+    }
+
+    state.equippedPlanet = id;
+    planetUse.setAttribute('href', '#planet-' + id);
+    renderSkinGrid();
+    saveState();
+  }
+
+  /* 클릭으로 장착/해제 (최대 3개) */
+  function toggleAsteroid(id) {
+    if (!state.asteroidCounts[id]) return;
+
+    if (net.active) {
+      roomAction('toggleAsteroid', { id });
+      return;
+    }
+
+    const index = state.equippedAsteroids.indexOf(id);
+    if (index !== -1) {
+      state.equippedAsteroids.splice(index, 1);
+    } else if (state.equippedAsteroids.length >= MAX_EQUIPPED_ASTEROIDS) {
+      showToast('소행성은 최대 3개까지 장착할 수 있어요');
+      return;
+    } else {
+      state.equippedAsteroids.push(id);
+    }
+
+    renderAsteroidViews();
+    renderInventory();
+    saveState();
+  }
+
+  function rollAsteroid() {
+    let roll = Math.random() * 100;
+    for (const asteroid of ASTEROIDS) {
+      roll -= asteroid.rate;
+      if (roll < 0) return asteroid;
+    }
+    return ASTEROIDS[ASTEROIDS.length - 1];
+  }
+
+  function drawAsteroid() {
+    if (state.meteors < ASTEROID_COST) return;
+
+    if (net.active) {
+      roomAction('roll');
+      return;
+    }
+
+    addMeteors(-ASTEROID_COST);
+
+    const won = rollAsteroid();
+    state.asteroidCounts[won.id] += 1;
+
+    renderInventory();
+    renderShop();
+    saveState();
+    playCutscene(won);
+  }
+
+  function buyPotion() {
+    if (state.meteors < POTION_COST) return;
+
+    if (net.active) {
+      roomAction('buyPotion');
+      return;
+    }
+
+    addMeteors(-POTION_COST);
+    state.buffUntil = Math.max(Date.now(), state.buffUntil) + POTION_MS + asteroidBonuses().potion;
+
+    updateBuffUI();
+    renderShop();
+    saveState();
+    showToast('포션 사용! 5분간 클릭 2배');
+  }
+
+  /* ---------- 패널 ---------- */
+  function openPanel(name) {
+    closePanels();
+    if (name === 'skin') renderSkinGrid();
+    if (name === 'shop') renderShop();
+    if (name === 'inv') renderInventory();
+    panels[name].panel.hidden = false;
+  }
+
+  function closePanel(name) {
+    panels[name].panel.hidden = true;
+    panels[name].btn.focus();
+  }
+
+  function openPanelName() {
+    return Object.keys(panels).find((name) => !panels[name].panel.hidden) || null;
+  }
+
+  function closePanels() {
+    Object.values(panels).forEach((panel) => { panel.panel.hidden = true; });
+  }
+
+  /* ---------- 컷씬 ---------- */
+  function playCutscene(asteroid) {
+    const color = RANK_COLORS[asteroid.id] || '#ffffff';
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    cutIcon.replaceChildren(asteroidIcon(asteroid.id));
+    cutGlow.style.background =
+      'radial-gradient(circle, ' + color + '66 0%, ' + color + '22 42%, transparent 70%)';
+    cutRank.textContent = asteroid.rank + ' 등급';
+    cutRank.style.color = color;
+    cutName.textContent = asteroid.name;
+
+    cutscene.hidden = false;
+    cutscene.classList.remove('is-playing', 'is-reveal');
+    void cutscene.offsetWidth; /* 애니메이션 재시작 */
+    cutscene.classList.add('is-playing');
+
+    clearTimeout(cutRevealTimer);
+    clearTimeout(cutCloseTimer);
+
+    cutRevealTimer = setTimeout(() => cutscene.classList.add('is-reveal'), reduceMotion ? 0 : 640);
+    cutCloseTimer = setTimeout(closeCutscene, reduceMotion ? 1400 : 2700);
+  }
+
+  function closeCutscene() {
+    clearTimeout(cutRevealTimer);
+    clearTimeout(cutCloseTimer);
+    cutscene.hidden = true;
+    cutscene.classList.remove('is-playing', 'is-reveal');
+  }
+
+  /* ---------- 화면 전환 ---------- */
+  function startGame() {
+    if (startScreen.classList.contains('is-hidden')) return;
+    startScreen.classList.add('is-hidden');
+    gameScreen.classList.add('is-active');
+    startBtn.blur();
+  }
+
+  function resetGame() {
+    if (net.active) leaveRoom();
+
+    startScreen.classList.remove('is-hidden');
+    gameScreen.classList.remove('is-active');
+    closePanels();
+    startBtn.focus();
+  }
+
+  /* ---------- 함께 플레이 (공유 방) ---------- */
+  async function postRoom(path, payload) {
+    const response = await fetch('/api' + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ clientId: net.clientId, ...(payload || {}) })
+    });
+
+    if (response.status === 404) throw new Error('room-not-found');
+    if (!response.ok) throw new Error('http-' + response.status);
+    return response.json();
+  }
+
+  function updateRoomChip() {
+    roomChip.textContent = '함께 플레이 · ' + net.code + ' · ' + net.players + '명';
+  }
+
+  /* 서버 상태를 화면에 반영 (내용이 그대로면 숫자만 갱신) */
+  function applyRoomState(view, options) {
+    const applyNumbers = !options || options.numbers !== false;
+    const signature = JSON.stringify([
+      view.owned, view.equipped, view.asteroids, view.equippedAsteroids
+    ]);
+    const changed = signature !== net.signature;
+    net.signature = signature;
+
+    if (applyNumbers) {
+      state.score = view.score;
+      state.meteors = view.meteors;
+    }
+    state.buffUntil = view.buffUntil;
+    state.owned = new Set(view.owned);
+    state.equippedPlanet = view.equipped;
+    state.asteroidCounts = { ...view.asteroids };
+    state.equippedAsteroids = view.equippedAsteroids.slice();
+    if (view.players) net.players = view.players;
+
+    if (changed) {
+      renderAll();
+    } else {
+      scoreEl.textContent = String(state.score);
+      meteorEl.textContent = String(state.meteors);
+      renderShop();
+      updateBuffUI();
+    }
+
+    if (net.active) updateRoomChip();
+  }
+
+  function resetState() {
+    state.owned = new Set(['earth']);
+    state.equippedPlanet = 'earth';
+    state.score = 0;
+    state.meteors = 0;
+    state.buffUntil = 0;
+    state.asteroidCounts = Object.fromEntries(ASTEROIDS.map((a) => [a.id, 0]));
+    state.equippedAsteroids = [];
+  }
+
+  function enterRoom(code, data) {
+    net.active = true;
+    net.code = code;
+    net.signature = '';
+    net.queue = 0;
+    net.sending = false;
+    applyRoomState(data.state);
+
+    roomChip.hidden = false;
+    roomInput.value = '';
+    history.replaceState(null, '', '#room=' + code);
+
+    clearInterval(net.timer);
+    net.timer = setInterval(syncRoom, 2000);
+
+    startGame();
+    showToast('함께 플레이 · 방 ' + code);
+  }
+
+  function leaveRoom() {
+    net.active = false;
+    net.code = '';
+    net.players = 0;
+    net.signature = '';
+    net.queue = 0;
+    net.sending = false;
+    clearInterval(net.timer);
+    clearTimeout(net.flushTimer);
+    net.timer = null;
+
+    roomChip.hidden = true;
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+
+    resetState();
+    loadState();
+    renderAll();
+  }
+
+  async function createRoom() {
+    createRoomBtn.disabled = true;
+    try {
+      const data = await postRoom('/rooms');
+      enterRoom(data.code, data);
+    } catch (error) {
+      showToast('방을 만들지 못했어요. 잠시 후 다시 시도해 주세요');
+    } finally {
+      createRoomBtn.disabled = false;
+    }
+  }
+
+  async function joinRoom(rawCode) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{4}$/.test(code)) {
+      showToast('방 코드는 4자리예요');
+      return;
+    }
+
+    try {
+      enterRoom(code, await postRoom('/rooms/' + code + '/join'));
+    } catch (error) {
+      showToast(error.message === 'room-not-found' ? '그런 방이 없어요' : '참여하지 못했어요');
+    }
+  }
+
+  async function syncRoom() {
+    if (!net.active) return;
+    try {
+      /* 아직 서버에 전송되지 않은 클릭이 있으면 점수는 낙관적 값을 유지 */
+      applyRoomState((await postRoom('/rooms/' + net.code + '/sync')).state, {
+        numbers: net.queue === 0
+      });
+    } catch (error) {
+      if (error.message !== 'room-not-found') return;
+      leaveRoom();
+      showToast('방이 종료됐어요');
+    }
+  }
+
+  /* 클릭은 묶어서 보내 요청 수를 줄인다 */
+  function queueClick() {
+    net.queue += 1;
+    clearTimeout(net.flushTimer);
+    net.flushTimer = setTimeout(flushClicks, 350);
+  }
+
+  async function flushClicks() {
+    if (!net.active || net.queue === 0 || net.sending) return;
+
+    net.sending = true;
+    const count = Math.min(net.queue, 25);
+
+    try {
+      const data = await postRoom('/rooms/' + net.code + '/action', { type: 'clicks', count });
+      net.queue -= count;
+      if (data.message) showToast(data.message);
+      applyRoomState(data.state);
+    } catch (error) {
+      net.sending = false;
+
+      if (error.message === 'room-not-found') {
+        leaveRoom();
+        showToast('방이 종료됐어요');
+        return;
+      }
+
+      /* 서버가 잠시 바쁘면 클릭을 버리지 않고 다시 보낸다 */
+      clearTimeout(net.flushTimer);
+      net.flushTimer = setTimeout(flushClicks, 900);
+      return;
+    }
+
+    net.sending = false;
+    if (net.queue > 0) flushClicks();
+  }
+
+  async function roomAction(type, payload) {
+    try {
+      const data = await postRoom('/rooms/' + net.code + '/action', { type, ...(payload || {}) });
+      applyRoomState(data.state);
+      if (data.message) showToast(data.message);
+      if (data.cutscene) playCutscene(byId(ASTEROIDS, data.cutscene));
+    } catch (error) {
+      if (error.message !== 'room-not-found') return;
+      leaveRoom();
+      showToast('방이 종료됐어요');
+    }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  Object.keys(panels).forEach((name) => {
+    panels[name].btn.addEventListener('click', () => openPanel(name));
+    panels[name].close.addEventListener('click', () => closePanel(name));
+  });
+
+  panels.skin.grid.addEventListener('click', (event) => {
+    const card = event.target.closest('.card');
+    if (!card || card.disabled) return;
+    equipPlanet(card.dataset.planet);
+  });
+
+  panels.inv.grid.addEventListener('click', (event) => {
+    const card = event.target.closest('.card');
+    if (!card || card.disabled) return;
+    toggleAsteroid(card.dataset.ast);
+  });
+
+  createRoomBtn.addEventListener('click', createRoom);
+  joinRoomBtn.addEventListener('click', () => joinRoom(roomInput.value));
+  roomInput.addEventListener('input', () => { roomInput.value = roomInput.value.toUpperCase(); });
+  roomInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    joinRoom(roomInput.value);
+  });
+
+  earthBtn.addEventListener('click', handlePlanetClick);
+  buyBtn.addEventListener('click', buyPotion);
+  rollBtn.addEventListener('click', drawAsteroid);
+  cutscene.addEventListener('click', closeCutscene);
+  startBtn.addEventListener('click', startGame);
+  backBtn.addEventListener('click', resetGame);
+
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (!cutscene.hidden) {
+        closeCutscene();
+        return;
+      }
+      const open = openPanelName();
+      if (open) {
+        closePanel(open);
+        return;
+      }
+    }
+
+    /* 시작 화면에서만 Enter/Space로 게임 시작 */
+    if (startScreen.classList.contains('is-hidden')) return;
+    if (event.target instanceof HTMLInputElement) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      startGame();
+    }
+  });
+
+  /* ---------- 시작 ---------- */
+  loadState();
+  renderAll();
+  setInterval(updateBuffUI, 500);
+
+  /* 공유 링크(#room=XXXX)로 들어오면 그 방에 바로 참여 */
+  const initialRoom = (location.hash.match(/room=([A-Za-z0-9]{4})/) || [])[1];
+  if (initialRoom) joinRoom(initialRoom);
+</script>
 </body>
 </html>
