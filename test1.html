@@ -2194,15 +2194,17 @@ html, body {
   function renderSkinGrid() {
     panels.skin.grid.replaceChildren(...PLANETS.map((planet) => {
       const owned = state.owned.has(planet.id);
+      const count = state.planetCounts[planet.id] || 0;
       const effect = formatBonuses(planet, '기본');
+      const amount = owned ? '보유 ×' + count : '미보유';
       return createCard({
         viewBox: '0 0 200 200',
         icon: '#planet-' + planet.id,
         title: owned ? planet.name : '???',
-        meta: [effect],
+        meta: [effect, amount],
         locked: !owned,
         equipped: state.equippedPlanet === planet.id,
-        label: owned ? planet.name + ', ' + effect : '미보유 행성, ' + effect,
+        label: owned ? planet.name + ', ' + effect + ', ' + amount : '미보유 행성, ' + effect,
         dataset: { planet: planet.id }
       });
     }));
@@ -2461,6 +2463,7 @@ html, body {
 
     showToast(planet.name + ' ×' + qty + ' 매도 · +' + formatCoins(earned) + ' 코인' +
       (qty < wanted ? ' (최대 ' + qty + '개)' : ''));
+    renderSkinGrid();
     renderMarket();
     saveState();
   }
