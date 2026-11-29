@@ -1383,12 +1383,21 @@
 
 .account-error.is-ok { color: #7ed957; }
 
-.account-note {
+.account-switch {
   margin: 2px 0 0;
-  font-size: 0.58rem;
-  letter-spacing: 0.12em;
-  color: rgba(244, 244, 244, 0.26);
+  padding: 8px;
+  font: inherit;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  color: rgba(244, 244, 244, 0.55);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
 }
+
+.account-switch:hover { color: #fff; }
 
 .account-chip {
   position: absolute;
@@ -1582,13 +1591,13 @@
 </style>
 </head>
 <body>
-  <section id="account-screen" aria-label="가입" hidden>
+  <section id="account-screen" aria-label="로그인 또는 가입" hidden>
     <form id="account-form" class="account-card" autocomplete="off">
       <p class="account-eyebrow">GAME</p>
-      <h1 class="account-title">가입하기</h1>
-      <p class="account-desc">
-        이름을 정하면 고유 코드가 만들어집니다.<br />
-        친구는 이 코드로 추가할 수 있어요.
+      <h1 id="account-title" class="account-title">가입하기</h1>
+      <p id="account-desc" class="account-desc">
+        이름과 비밀번호를 정하면 고유 코드가 만들어집니다.<br />
+        다른 기기에서도 같은 이름과 비밀번호로 로그인할 수 있어요.
       </p>
 
       <label class="account-field">
@@ -1597,10 +1606,16 @@
                autocomplete="off" spellcheck="false" autocapitalize="off" />
       </label>
 
+      <label class="account-field">
+        <span>비밀번호</span>
+        <input id="account-password" type="password" maxlength="30" placeholder="4자 이상"
+               autocomplete="new-password" spellcheck="false" />
+      </label>
+
       <p id="account-error" class="account-error" role="alert"></p>
 
       <button id="account-submit" class="start-btn" type="submit">시작하기</button>
-      <p class="account-note">중복된 이름은 사용할 수 없습니다 · 한글·영문·숫자</p>
+      <button id="account-switch" class="account-switch" type="button">이미 계정이 있나요? 로그인</button>
     </form>
   </section>
 
@@ -3807,6 +3822,10 @@
     screen: document.getElementById('account-screen'),
     form: document.getElementById('account-form'),
     name: document.getElementById('account-name'),
+    password: document.getElementById('account-password'),
+    title: document.getElementById('account-title'),
+    desc: document.getElementById('account-desc'),
+    switchBtn: document.getElementById('account-switch'),
     error: document.getElementById('account-error'),
     submit: document.getElementById('account-submit'),
     chip: document.getElementById('account-chip'),
@@ -3922,20 +3941,61 @@
     ui.chip.hidden = true;
     ui.panel.hidden = true;
     ui.screen.hidden = false;
-    ui.name.value = '';
+    ui.form.reset();
+    setMode('login');
     setError(message || '');
     setTimeout(() => ui.name.focus(), 220);
   }
 
-  /* ---------- 가입 ---------- */
+  /* ---------- 가입 / 로그인 ---------- */
+  let mode = 'signup';
+
+  function setMode(next) {
+    mode = next;
+    const signingUp = next === 'signup';
+    ui.title.textContent = signingUp ? '가입하기' : '로그인';
+    ui.desc.innerHTML = signingUp
+      ? '이름과 비밀번호를 정하면 고유 코드가 만들어집니다.<br />다른 기기에서도 같은 이름과 비밀번호로 로그인할 수 있어요.'
+      : '이름과 비밀번호를 입력하면 어느 기기에서든 이어서 할 수 있어요.';
+    ui.submit.textContent = signingUp ? '시작하기' : '로그인';
+    ui.switchBtn.textContent = signingUp ? '이미 계정이 있나요? 로그인' : '처음이신가요? 가입하기';
+    ui.password.autocomplete = signingUp ? 'new-password' : 'current-password';
+    setError('');
+  }
+
+  ui.switchBtn.addEventListener('click', () => {
+    setMode(mode === 'signup' ? 'login' : 'signup');
+    ui.name.focus();
+  });
+
+  function validatePassword(raw) {
+    const password = String(raw || '');
+    if (password.length < 4) return { error: '비밀번호는 4자 이상이어야 합니다' };
+    if (password.length > 30) return { error: '비밀번호는 30자까지 가능합니다' };
+    return { password };
+  }
+
+  function storeAccount(data) {
+    persist({ id: data.id, name: data.name, code: data.code, token: data.token });
+    ui.form.reset();
+    enterGameUi();
+  }
+
   ui.form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (busy) return;
 
-    const check = validateName(ui.name.value);
-    if (check.error) {
-      setError(check.error);
+    const checkedName = validateName(ui.name.value);
+    if (checkedName.error) {
+      setError(checkedName.error);
       ui.name.focus();
+      return;
+    }
+
+    const checkedPassword = validatePassword(ui.password.value);
+    if (checkedPassword.error) {
+      setError(checkedPassword.error);
+      ui.password.focus();
       return;
     }
 
@@ -3944,24 +4004,50 @@
     setError('');
 
     try {
-      const created = await api('/signup', { name: check.name });
-      persist({
-        id: created.id,
-        name: created.name,
-        code: created.code,
-        token: created.token
-      });
-      enterGameUi();
+      if (mode === 'signup') {
+        const created = await api('/signup', {
+          name: checkedName.name,
+          password: checkedPassword.password
+        });
+        storeAccount(created);
+        return;
+      }
+
+      try {
+        const logged = await api('/login', {
+          name: checkedName.name,
+          password: checkedPassword.password
+        });
+        storeAccount(logged);
+      } catch (error) {
+        if (error.code !== 'needs-password') throw error;
+
+        /* 비밀번호 없이 만들어진 예전 계정: 지금 정한 비밀번호로 이어받는다 */
+        const claimed = await api('/password', {
+          name: checkedName.name,
+          password: checkedPassword.password
+        });
+        storeAccount(claimed);
+      }
     } catch (error) {
       if (error.code === 'name-taken') {
         setError('이미 사용 중인 이름입니다. 다른 이름을 정해 주세요');
         ui.name.select();
+      } else if (error.code === 'no-user') {
+        setError('그 이름의 계정이 없습니다. 이름을 확인해 주세요');
+      } else if (error.code === 'bad-password-match') {
+        setError('비밀번호가 맞지 않습니다');
+        ui.password.select();
+      } else if (error.code === 'already-set') {
+        setError('이미 비밀번호가 설정된 계정입니다');
       } else if (error.code === 'bad-name') {
         setError('사용할 수 없는 이름입니다');
+      } else if (error.code === 'bad-password') {
+        setError('비밀번호는 4자 이상이어야 합니다');
       } else if (error.status === 0) {
         setError('서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요');
       } else {
-        setError('가입에 실패했습니다. 잠시 후 다시 시도해 주세요');
+        setError((mode === 'signup' ? '가입' : '로그인') + '에 실패했습니다. 잠시 후 다시 시도해 주세요');
       }
     } finally {
       busy = false;
@@ -3969,7 +4055,11 @@
     }
   });
 
-  ui.name.addEventListener('input', () => { if (ui.error.textContent) setError(''); });
+  [ui.name, ui.password].forEach((field) => {
+    field.addEventListener('input', () => { if (ui.error.textContent) setError(''); });
+  });
+
+  setMode('signup');
 
   /* ---------- 접속 상태 ---------- */
   function startLoop() {
