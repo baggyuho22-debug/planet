@@ -1196,6 +1196,19 @@ html, body {
 /* ---------- 시세 그래프 ---------- */
 .market-top { cursor: pointer; }
 
+.market-top::after {
+  content: '▾';
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  line-height: 1;
+  color: rgba(244, 244, 244, 0.45);
+}
+
+.market-top.is-open::after {
+  content: '▴';
+  color: rgba(244, 244, 244, 0.85);
+}
+
 .market-chart {
   padding: 8px 2px 2px;
 }
@@ -1203,6 +1216,10 @@ html, body {
 .market-row .market-chart {
   display: block;
   width: 100%;
+}
+
+.market-row .market-chart[hidden] {
+  display: none;
 }
 
 .market-row .market-chart-svg {
@@ -1989,9 +2006,30 @@ html, body {
   );
 
   const MARKET_HISTORY_MAX = 48; /* 최근 48회(5분 간격) 기록 */
+  const MARKET_HISTORY_SEED = 12; /* 시작할 때 미리 채워 두는 지난 시세 */
+
+  /* 기준가에서 거꾸로 걸어가며 지난 시세를 만든다 (처음부터 그래프가 보이도록) */
+  function seedHistory(base) {
+    const points = [base];
+    let price = base;
+
+    while (points.length < MARKET_HISTORY_SEED) {
+      const drift = (price - base) * 0.12;
+      const noise = price * (Math.random() - 0.5) * MARKET_GAP * 2;
+      price = Math.round(price + drift + noise);
+      price = Math.max(
+        Math.round(base * MARKET_FLOOR),
+        Math.min(Math.round(base * MARKET_CEIL), price)
+      );
+      if (!Number.isFinite(price) || price < 10) price = base;
+      points.unshift(price);
+    }
+
+    return points;
+  }
 
   const freshHistory = () => Object.fromEntries(
-    PLANETS.map((planet) => [planet.id, [MARKET_BASE[planet.id]]])
+    PLANETS.map((planet) => [planet.id, seedHistory(MARKET_BASE[planet.id])])
   );
 
   /* 등급별 소행성 (rate 합 = 100) */
@@ -2197,7 +2235,9 @@ html, body {
       PLANETS.forEach((planet) => {
         const list = Array.isArray(saved.history[planet.id]) ? saved.history[planet.id] : [];
         const clean = list.filter(isNumber).slice(-MARKET_HISTORY_MAX).map((price) => Math.round(price));
-        state.history[planet.id] = clean.length > 0 ? clean : [state.market[planet.id].price];
+        state.history[planet.id] = clean.length > 1
+          ? clean
+          : seedHistory(state.market[planet.id].price);
       });
     }
 
@@ -2526,7 +2566,12 @@ html, body {
       const open = key === openChartId;
       row.chart.hidden = !open;
       row.top.classList.toggle('is-open', open);
-      if (open) drawChart(key);
+      if (open) {
+        drawChart(key);
+        if (typeof row.chart.scrollIntoView === 'function') {
+          row.chart.scrollIntoView({ block: 'center' });
+        }
+      }
     });
   }
 
