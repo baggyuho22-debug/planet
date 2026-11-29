@@ -1193,6 +1193,35 @@ html, body {
   color: rgba(244, 244, 244, 0.5);
 }
 
+/* ---------- 시세 그래프 ---------- */
+.market-top { cursor: pointer; }
+
+.market-chart {
+  padding: 8px 2px 2px;
+}
+
+.market-row .market-chart {
+  display: block;
+  width: 100%;
+}
+
+.market-row .market-chart-svg {
+  display: block;
+  width: 100%;
+  height: 88px;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.market-chart-info {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(244, 244, 244, 0.45);
+}
+
 </style>
 </head>
 <body>
@@ -1784,6 +1813,7 @@ html, body {
       <p class="market-note">
         행성마다 시세가 5분마다 오르내립니다. 싸게 사서 비쌀 때 팔면 코인이 남습니다.<br />
         터치로 모은 수량도 전부 팔 수 있고, 다 팔아도 수집한 스킨은 도감에 남습니다.<br />
+        행성을 누르면 그 행성의 시세 그래프가 열립니다.<br />
         다음 시세 변동까지 <span id="market-timer">05:00</span>
       </p>
 
@@ -1958,6 +1988,12 @@ html, body {
     ])
   );
 
+  const MARKET_HISTORY_MAX = 48; /* 최근 48회(5분 간격) 기록 */
+
+  const freshHistory = () => Object.fromEntries(
+    PLANETS.map((planet) => [planet.id, [MARKET_BASE[planet.id]]])
+  );
+
   /* 등급별 소행성 (rate 합 = 100) */
   const ASTEROIDS = [
     { id: 'normal', rank: '일반', name: '조약돌', rate: 50, size: 16,
@@ -1993,6 +2029,7 @@ html, body {
     coins: 1000,
     planetCounts: freshPlanetCounts(),
     market: freshMarket(),
+    history: freshHistory(),
     asteroidCounts: Object.fromEntries(ASTEROIDS.map((a) => [a.id, 0])),
     equippedAsteroids: []
   };
@@ -2070,6 +2107,7 @@ html, body {
       coins: state.coins,
       planetCounts: state.planetCounts,
       market: state.market,
+      history: state.history,
       buffUntil: state.buffUntil,
       asteroids: state.asteroidCounts,
       equippedAsteroids: state.equippedAsteroids.slice()
@@ -2152,6 +2190,14 @@ html, body {
           price,
           prev: isNumber(quote.prev) ? Math.max(10, Math.round(quote.prev)) : price
         };
+      });
+    }
+
+    if (saved.history && typeof saved.history === 'object') {
+      PLANETS.forEach((planet) => {
+        const list = Array.isArray(saved.history[planet.id]) ? saved.history[planet.id] : [];
+        const clean = list.filter(isNumber).slice(-MARKET_HISTORY_MAX).map((price) => Math.round(price));
+        state.history[planet.id] = clean.length > 0 ? clean : [state.market[planet.id].price];
       });
     }
 
@@ -2366,14 +2412,22 @@ html, body {
           '<button class="market-btn is-buy" type="button">사기</button>' +
           '<button class="market-btn is-sell" type="button">팔기</button>' +
           '<span class="market-total"></span>' +
+        '</div>' +
+        '<div class="market-chart" hidden>' +
+          '<svg class="market-chart-svg" viewBox="0 0 300 88" preserveAspectRatio="none"></svg>' +
+          '<span class="market-chart-info"></span>' +
         '</div>';
 
       marketRows.set(planet.id, {
         price: node.querySelector('.market-price'),
         change: node.querySelector('.market-change'),
         own: node.querySelector('.market-own'),
+        top: node.querySelector('.market-top'),
         qty: node.querySelector('.market-qty'),
         total: node.querySelector('.market-total'),
+        chart: node.querySelector('.market-chart'),
+        chartSvg: node.querySelector('.market-chart-svg'),
+        chartInfo: node.querySelector('.market-chart-info'),
         buy: node.querySelector('.is-buy'),
         sell: node.querySelector('.is-sell')
       });
@@ -2411,6 +2465,68 @@ html, body {
       row.sell.disabled = count < 1;
       row.sell.setAttribute('aria-label', planet.name + ' ' + qty + '개 팔기, ' + formatCoins(total) + ' 코인');
       row.sell.title = count < 1 ? '보유한 수량이 없습니다' : '';
+      if (openChartId === planet.id) drawChart(planet.id);
+    });
+  }
+
+  let openChartId = null;
+
+  function chartPoints(history) {
+    const min = Math.min(...history);
+    const max = Math.max(...history);
+    const span = Math.max(1, max - min);
+    return history.map((price, index) => {
+      const x = history.length === 1 ? 0 : (index / (history.length - 1)) * 296 + 2;
+      const y = 78 - ((price - min) / span) * 60;
+      return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+    });
+  }
+
+  function drawChart(id) {
+    const row = marketRows.get(id);
+    if (!row) return;
+
+    const history = state.history[id] || [];
+    const points = chartPoints(history);
+    const rising = points.length > 1 && history[history.length - 1] >= history[0];
+    const color = rising ? '#7ed957' : '#ff8080';
+
+    if (points.length < 2) {
+      row.chartSvg.innerHTML =
+        '<line x1="0" y1="48" x2="300" y2="48" stroke="' + color +
+        '" stroke-width="2" stroke-dasharray="6 6" opacity="0.5" />';
+      row.chartInfo.textContent = '기록 1회 · 5분마다 한 점씩 쌓입니다';
+      row.chartInfo.style.color = 'rgba(244, 244, 244, 0.45)';
+      return;
+    }
+
+    const line = points.map((point) => point[0] + ',' + point[1]).join(' ');
+    const area = '0,84 ' + line + ' 300,84';
+    const last = points[points.length - 1];
+    const min = Math.min(...history);
+    const max = Math.max(...history);
+    const rate = history[0] ? ((history[history.length - 1] - history[0]) / history[0]) * 100 : 0;
+
+    row.chartSvg.innerHTML =
+      '<polygon points="' + area + '" fill="' + color + '" opacity="0.14" />' +
+      '<polyline points="' + line + '" fill="none" stroke="' + color +
+        '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />' +
+      '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="3.2" fill="' + color + '" />';
+
+    row.chartInfo.textContent =
+      '최저 ' + formatCoins(min) + ' · 최고 ' + formatCoins(max) + ' · ' +
+      (rate >= 0 ? '+' : '') + rate.toFixed(1) + '% · ' + history.length + '회 기록';
+    row.chartInfo.style.color = color;
+  }
+
+  function toggleChart(id) {
+    openChartId = openChartId === id ? null : id;
+
+    marketRows.forEach((row, key) => {
+      const open = key === openChartId;
+      row.chart.hidden = !open;
+      row.top.classList.toggle('is-open', open);
+      if (open) drawChart(key);
     });
   }
 
@@ -2482,6 +2598,10 @@ html, body {
         Math.round(base * MARKET_CEIL),
         Math.max(Math.round(base * MARKET_FLOOR), next)
       ));
+
+      const history = state.history[planet.id];
+      history.push(quote.price);
+      if (history.length > MARKET_HISTORY_MAX) history.splice(0, history.length - MARKET_HISTORY_MAX);
     });
 
     marketNextAt = Date.now() + MARKET_TICK_MS;
@@ -2692,6 +2812,7 @@ html, body {
     state.coins = 1000;
     state.planetCounts = freshPlanetCounts();
     state.market = freshMarket();
+    state.history = freshHistory();
 
     clearTimeout(toastTimer);
     toastEl.classList.remove('is-show');
@@ -2780,6 +2901,7 @@ html, body {
     state.coins = 1000;
     state.planetCounts = freshPlanetCounts();
     state.market = freshMarket();
+    state.history = freshHistory();
     state.asteroidCounts = Object.fromEntries(ASTEROIDS.map((a) => [a.id, 0]));
     state.equippedAsteroids = [];
   }
@@ -2932,12 +3054,19 @@ html, body {
 
   marketList.addEventListener('click', (event) => {
     const button = event.target.closest('.market-btn');
-    if (!button) return;
-    const row = button.closest('.market-row');
-    if (!row) return;
-    const qty = readQuantity(row.querySelector('.market-qty'));
-    if (button.classList.contains('is-buy')) buyPlanet(row.dataset.planet, qty);
-    else sellPlanet(row.dataset.planet, qty);
+
+    if (button) {
+      const row = button.closest('.market-row');
+      if (!row) return;
+      const qty = readQuantity(row.querySelector('.market-qty'));
+      if (button.classList.contains('is-buy')) buyPlanet(row.dataset.planet, qty);
+      else sellPlanet(row.dataset.planet, qty);
+      return;
+    }
+
+    const top = event.target.closest('.market-top');
+    const row = top && top.closest('.market-row');
+    if (row) toggleChart(row.dataset.planet);
   });
 
   marketList.addEventListener('input', (event) => {
