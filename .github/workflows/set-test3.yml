@@ -1,0 +1,27 @@
+name: set-test3
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  write-test3:
+    if: "!startsWith(github.event.head_commit.message, '[auto]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: copy deployed game into test3.html
+        run: |
+          curl -fsSL "https://planet-yfzipx.freebuff.site/" -o /tmp/page.html
+          wc -c /tmp/page.html
+          grep -q 'planetChatPing' /tmp/page.html
+          grep -q '가진 개수만큼' /tmp/page.html
+          echo "expected blob: 910e682b867f277b66655f9891105eb757918bac (173593 bytes)"
+          echo "fetched blob : $(git hash-object /tmp/page.html)"
+          cp /tmp/page.html test3.html
+          git config user.name "planet-bot"
+          git config user.email "planet-bot@users.noreply.github.com"
+          git add test3.html
+          git commit -m "[auto] test3.html: chat ping and duplicate asteroid equips"
+          git push
