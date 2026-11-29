@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#000000" />
-<title>GAME</title>
+<title>PLANET</title>
 <style>
 :root {
   --bg: #000000;
@@ -1249,6 +1249,365 @@ html, body {
   color: rgba(244, 244, 244, 0.45);
 }
 
+
+/* ===== AVOCADO THEME ===== */
+:root {
+  --av-green: #2ecc5b;
+  --av-card: #0e0e0e;
+  --av-dim: rgba(255, 255, 255, 0.4);
+}
+
+/* 배경은 완전한 검정으로 */
+#start-screen { background: #000; }
+#start-screen::before { opacity: 0.45; }
+
+/* 왼쪽 위 브랜드 필 */
+.brand-pill {
+  position: absolute;
+  top: clamp(18px, 3vh, 26px);
+  left: clamp(16px, 4vw, 24px);
+  z-index: 6;
+  padding: 9px 18px 10px;
+  font-size: 0.84rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: #fff;
+  background: var(--av-green);
+  border-radius: 13px;
+}
+
+/* 코인: 테두리 없이 아이콘 + 큰 숫자 */
+.coin-hud {
+  top: clamp(62px, 9.5vh, 76px);
+  bottom: auto;
+  left: clamp(16px, 4vw, 24px);
+  gap: 9px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.coin-hud svg { width: 25px; height: 25px; }
+.coin-hud .unit { display: none; }
+
+/* 오른쪽 아이콘 레일 */
+.top-buttons {
+  top: clamp(16px, 3vh, 24px);
+  right: clamp(10px, 2.6vw, 18px);
+  gap: 4px;
+}
+.hud-btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: none;
+  transition: background 140ms ease, transform 120ms ease;
+}
+.hud-btn svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hud-btn:hover { background: rgba(255, 255, 255, 0.07); }
+.hud-btn:active {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+  transform: scale(0.94);
+}
+
+/* 행성은 더 크게, 여백은 더 좁게 */
+.earth-btn {
+  width: min(58vmin, 320px);
+  height: min(58vmin, 320px);
+}
+.planet-stage { margin-bottom: 4px; }
+
+/* 점수: 박스 없이 큰 흰 숫자 */
+.play-area { gap: 8px; }
+
+.scoreboard {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.scoreboard .score {
+  font-size: clamp(2.7rem, 15vw, 4.6rem);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: #fff;
+}
+.play-hint {
+  margin: 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+/* 하단 왼쪽: 장착 칸 + 운석 */
+.equip-slots {
+  position: absolute;
+  left: clamp(18px, 4vw, 26px);
+  bottom: calc(clamp(18px, 3vh, 26px) + 36px);
+  gap: 7px;
+  margin: 0;
+}
+.equip-slot {
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  border-radius: 50%;
+}
+.equip-slot.is-filled {
+  padding: 2px;
+  background: #141414;
+  border: 1.5px solid rgba(255, 255, 255, 0.38);
+}
+
+.meteor-hud {
+  left: clamp(16px, 4vw, 24px);
+  right: auto;
+  bottom: clamp(18px, 3vh, 26px);
+  gap: 7px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+.meteor-hud svg { width: 22px; height: 22px; }
+.meteor-hud .unit { display: none; }
+
+/* 포션: 초록 알약 */
+.buff-chip {
+  right: clamp(16px, 4vw, 24px);
+  bottom: calc(clamp(18px, 3vh, 26px) + 36px);
+  padding: 7px 14px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  color: #04150a;
+  background: var(--av-green);
+  border-radius: 999px;
+}
+
+/* 처음으로 · 초기화: 눈에 덜 띄게 */
+.back-btn {
+  bottom: clamp(16px, 3vh, 24px);
+  padding: 0;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.26);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.back-btn:hover,
+.back-btn:focus-visible {
+  color: rgba(255, 255, 255, 0.7);
+  border: 0;
+  background: none;
+}
+
+.reset-btn {
+  left: auto;
+  right: clamp(16px, 4vw, 24px);
+  bottom: clamp(16px, 3vh, 24px);
+  padding: 0;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.22);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.reset-btn:hover,
+.reset-btn:focus-visible {
+  color: rgba(255, 255, 255, 0.6);
+  background: none;
+  border: 0;
+}
+
+/* 패널 · 카드 · 상점 · 시장 */
+.panel {
+  gap: 18px;
+  padding: clamp(20px, 4vh, 30px) clamp(18px, 4vw, 26px) 44px;
+  background: #000;
+}
+.panel-head h2 {
+  font-size: 1.12rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.panel-close {
+  width: 40px;
+  height: 40px;
+  font-size: 1rem;
+  color: #fff;
+  background: #161616;
+  border: 0;
+  border-radius: 50%;
+}
+.panel-close:hover { background: #212121; border: 0; }
+
+.shop-item,
+.market-row,
+.card {
+  background: var(--av-card);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: none;
+}
+.shop-item { padding: 16px; gap: 14px; }
+.card { padding: 12px 8px 10px; }
+.card:hover:not(.is-locked) {
+  background: #171717;
+  border: 0;
+  transform: translateY(-2px);
+}
+.card.is-equipped {
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--av-green);
+}
+.card-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+.card-meta { color: rgba(255, 255, 255, 0.4); }
+.card.is-locked { opacity: 0.32; }
+
+.market-row { padding: 14px 14px 12px; }
+.market-note,
+.inv-note {
+  font-size: 0.66rem;
+  line-height: 1.75;
+  color: rgba(255, 255, 255, 0.38);
+}
+.market-btn {
+  padding: 9px 15px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  color: #fff;
+  background: #1b1b1b;
+  border: 0;
+  border-radius: 999px;
+}
+.market-btn.is-buy {
+  color: #04150a;
+  background: var(--av-green);
+  border: 0;
+}
+.market-btn.is-sell {
+  color: #fff;
+  background: #232323;
+  border: 0;
+}
+.market-btn:hover:not(:disabled) { background: #262626; }
+.market-btn.is-buy:hover:not(:disabled) { background: #37d968; }
+.market-btn:disabled { opacity: 0.28; }
+.market-qty {
+  width: 56px;
+  padding: 8px 4px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fff;
+  background: #141414;
+  border: 1.5px solid #232323;
+  border-radius: 12px;
+}
+.market-qty:focus { border-color: var(--av-green); }
+
+.buy-btn {
+  padding: 10px 18px;
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #04150a;
+  background: var(--av-green);
+  border: 0;
+  border-radius: 999px;
+}
+.buy-btn:hover:not(:disabled) { background: #37d968; }
+.buy-btn:disabled {
+  color: rgba(255, 255, 255, 0.35);
+  background: #1b1b1b;
+  border: 0;
+}
+
+.toast {
+  background: #fff;
+  color: #000;
+  font-weight: 800;
+  border-radius: 999px;
+}
+
+/* 스타트 화면 */
+.mark {
+  margin: 0;
+  padding: 10px 22px 11px;
+  font-size: clamp(0.95rem, 4vw, 1.2rem);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  color: #fff;
+  background: var(--av-green);
+  border-radius: 12px;
+  text-shadow: none;
+}
+.rule { display: none; }
+.tagline {
+  font-size: 0.6rem;
+  letter-spacing: 0.38em;
+  color: rgba(255, 255, 255, 0.35);
+}
+.start-btn {
+  padding: 14px 40px;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #04150a;
+  background: var(--av-green);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+}
+.start-btn:hover,
+.start-btn:focus-visible {
+  color: #04150a;
+  background: #37d968;
+  border: 0;
+}
+.room-btn,
+.room-join-btn,
+.room-input {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #111;
+}
+
 </style>
 </head>
 <body>
@@ -1505,7 +1864,7 @@ html, body {
       </svg>
 
       <div class="title-block">
-        <h1 class="mark">GAME</h1>
+        <h1 class="mark">PLANET</h1>
         <div class="rule"></div>
       </div>
 
@@ -1723,6 +2082,8 @@ html, body {
   </svg>
 
   <main id="game-screen">
+    <div class="brand-pill" aria-hidden="true">PLANET</div>
+
     <div class="coin-hud" aria-label="코인 화폐">
       <svg viewBox="0 0 64 64" aria-hidden="true">
         <circle cx="32" cy="32" r="22" fill="#ffcf4d" stroke="#0e2233" stroke-width="4" />
@@ -1736,10 +2097,31 @@ html, body {
     <div id="room-chip" class="room-chip" hidden></div>
 
     <div class="top-buttons">
-      <button id="skin-btn" class="hud-btn" type="button">스킨</button>
-      <button id="shop-btn" class="hud-btn" type="button">상점</button>
-      <button id="inv-btn" class="hud-btn" type="button">인벤토리</button>
-      <button id="market-btn" class="hud-btn" type="button">시장</button>
+      <button id="shop-btn" class="hud-btn" type="button" aria-label="상점" title="상점">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 12.5V21H4v-8.5M2.5 8.5h19V13h-19z" />
+          <path d="M12 8.5V21" />
+          <path d="M12 8.5S9.6 3.4 7.1 4.8 8.6 8.5 12 8.5Z" />
+          <path d="M12 8.5s2.4-5.1 4.9-3.7S15.4 8.5 12 8.5Z" />
+        </svg>
+      </button>
+      <button id="market-btn" class="hud-btn" type="button" aria-label="시장" title="시장">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 20v-8M9.5 20V4.5M15 20v-6.5M20.5 20V9" />
+        </svg>
+      </button>
+      <button id="skin-btn" class="hud-btn" type="button" aria-label="스킨" title="스킨">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.4" />
+          <path d="M4.2 9.4c4.2 1.1 11.4 1.1 15.6-1M6.2 17.4c3.2-3.1 9.2-4.1 12.6-1.2" />
+        </svg>
+      </button>
+      <button id="inv-btn" class="hud-btn" type="button" aria-label="인벤토리" title="인벤토리">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3.2l9 4.9-9 4.9-9-4.9 9-4.9Z" />
+          <path d="M3 12.2l9 4.9 9-4.9M3 16.3l9 4.9 9-4.9" />
+        </svg>
+      </button>
     </div>
 
     <div class="play-area">
