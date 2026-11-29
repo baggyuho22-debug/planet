@@ -1783,7 +1783,7 @@ html, body {
 
       <p class="market-note">
         행성마다 시세가 5분마다 오르내립니다. 싸게 사서 비쌀 때 팔면 코인이 남습니다.<br />
-        수량을 직접 입력해 한 번에 살 수 있고, 컬렉션 몫 1개는 남기고 팔 수 있습니다.<br />
+        터치로 모은 수량도 전부 팔 수 있고, 다 팔면 그 행성 스킨은 다시 잠깁니다.<br />
         다음 시세 변동까지 <span id="market-timer">05:00</span>
       </p>
 
@@ -2093,12 +2093,16 @@ html, body {
     const saved = readSave();
     if (!saved || typeof saved !== 'object') return;
 
+    /* 저장본 내용으로 새로 채운다 (다 팔아 버린 지구도 되살리지 않음) */
+    state.owned = new Set();
+    state.planetCounts = Object.fromEntries(PLANETS.map((planet) => [planet.id, 0]));
+
     if (Array.isArray(saved.owned)) {
       saved.owned.forEach((id) => {
         if (byId(PLANETS, id)) state.owned.add(id);
       });
     }
-    state.owned.add('earth'); /* 지구는 항상 보유 */
+    if (!saved.planetCounts) state.owned.add('earth'); /* 예전 저장본만 지구 보장 */
 
     state.score = toCount(saved.score, 0);
     state.meteors = toCount(saved.meteors, 0);
@@ -2398,9 +2402,9 @@ html, body {
       row.total.textContent = '×' + qty + ' = ' + formatCoins(total) + ' 코인';
       row.buy.disabled = !Number.isFinite(total) || state.coins < total;
       row.buy.setAttribute('aria-label', planet.name + ' ' + qty + '개 사기, ' + formatCoins(total) + ' 코인');
-      row.sell.disabled = count <= 1;
+      row.sell.disabled = count < 1;
       row.sell.setAttribute('aria-label', planet.name + ' ' + qty + '개 팔기, ' + formatCoins(total) + ' 코인');
-      row.sell.title = count <= 1 ? '컬렉션 몫 1개는 남겨야 합니다' : '';
+      row.sell.title = count < 1 ? '보유한 수량이 없습니다' : '';
     });
   }
 
@@ -2438,21 +2442,31 @@ html, body {
     const count = state.planetCounts[id] || 0;
     if (!planet || !quote) return;
 
-    if (count <= 1) {
-      showToast('컬렉션 몫 1개는 남겨야 해요');
+    if (count < 1) {
+      showToast('팔 수 있는 수량이 없어요');
       renderMarket();
       return;
     }
 
     const wanted = Math.max(1, Math.floor(Number(quantity) || 1));
-    const qty = Math.min(count - 1, wanted);
+    const qty = Math.min(count, wanted);
     const earned = quote.price * qty;
 
     state.planetCounts[id] = count - qty;
     state.coins += earned;
 
+    const soldOut = state.planetCounts[id] === 0;
+    if (soldOut) {
+      state.owned.delete(id);
+      if (state.equippedPlanet === id) {
+        state.equippedPlanet = 'earth';
+        planetUse.setAttribute('href', '#planet-earth');
+      }
+      renderSkinGrid();
+    }
+
     showToast(planet.name + ' ×' + qty + ' 매도 · +' + formatCoins(earned) + ' 코인' +
-      (qty < wanted ? ' (최대 ' + qty + '개)' : ''));
+      (soldOut ? ' · 스킨 잠김' : '') + (qty < wanted ? ' (최대 ' + qty + '개)' : ''));
     renderMarket();
     saveState();
   }
