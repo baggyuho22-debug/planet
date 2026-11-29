@@ -1147,7 +1147,7 @@ html, body {
 .market-row {
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: 0;
 }
 
 .market-top {
@@ -1159,6 +1159,7 @@ html, body {
 .market-trade {
   display: flex;
   align-items: center;
+  margin-top: 8px;
   gap: 6px;
 }
 
@@ -1216,10 +1217,19 @@ html, body {
 .market-row .market-chart {
   display: block;
   width: 100%;
+  max-height: 0;
+  padding: 0 2px;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 260ms ease, opacity 160ms ease,
+    margin-top 260ms ease, padding 260ms ease;
 }
 
-.market-row .market-chart[hidden] {
-  display: none;
+.market-row .market-chart.is-open {
+  max-height: 220px;
+  margin-top: 8px;
+  padding: 8px 2px 2px;
+  opacity: 1;
 }
 
 .market-row .market-chart-svg {
@@ -2453,7 +2463,7 @@ html, body {
           '<button class="market-btn is-sell" type="button">팔기</button>' +
           '<span class="market-total"></span>' +
         '</div>' +
-        '<div class="market-chart" hidden>' +
+        '<div class="market-chart" aria-hidden="true">' +
           '<svg class="market-chart-svg" viewBox="0 0 300 88" preserveAspectRatio="none"></svg>' +
           '<span class="market-chart-info"></span>' +
         '</div>';
@@ -2564,15 +2574,21 @@ html, body {
 
     marketRows.forEach((row, key) => {
       const open = key === openChartId;
-      row.chart.hidden = !open;
+      row.chart.classList.toggle('is-open', open);
+      row.chart.setAttribute('aria-hidden', open ? 'false' : 'true');
       row.top.classList.toggle('is-open', open);
-      if (open) {
-        drawChart(key);
-        if (typeof row.chart.scrollIntoView === 'function') {
-          row.chart.scrollIntoView({ block: 'center' });
-        }
-      }
+      if (open) drawChart(key);
     });
+
+    /* 펼침이 끝난 뒤에 그래프가 화면 안에 오도록 */
+    const opened = openChartId ? marketRows.get(openChartId) : null;
+    if (opened) {
+      setTimeout(() => {
+        if (!opened.chart.classList.contains('is-open')) return;
+        if (typeof opened.chart.scrollIntoView !== 'function') return;
+        opened.chart.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 300);
+    }
   }
 
   function buyPlanet(id, quantity) {
