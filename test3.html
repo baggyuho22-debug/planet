@@ -2607,7 +2607,7 @@
         <button id="inv-close" class="panel-close" type="button" aria-label="닫기">✕</button>
       </div>
 
-      <p class="inv-note">소행성은 최대 3개까지 장착됩니다 · <span id="inv-equipped">0</span> / 3</p>
+              <p class="inv-note">같은 소행성은 가진 개수만큼 장착됩니다 · <span id="inv-equipped">0</span> / 3</p>
 
       <div id="inv-grid" class="card-grid"></div>
     </section>
@@ -2992,12 +2992,14 @@
       }
 
       if (Array.isArray(saved.equippedAsteroids)) {
+        /* 같은 소행성 중복 장착도 보유 개수 안에서 복원 */
+        const placed = {};
         saved.equippedAsteroids.forEach((id) => {
           const ownedCount = state.asteroidCounts[id] || 0;
-          if (ownedCount > 0 &&
-              !state.equippedAsteroids.includes(id) &&
-              state.equippedAsteroids.length < MAX_EQUIPPED_ASTEROIDS) {
+          const used = placed[id] || 0;
+          if (ownedCount > used && state.equippedAsteroids.length < MAX_EQUIPPED_ASTEROIDS) {
             state.equippedAsteroids.push(id);
+            placed[id] = used + 1;
           }
         });
       }
@@ -3098,11 +3100,14 @@
 
       panels.inv.grid.replaceChildren(...ASTEROIDS.map((asteroid) => {
         const count = state.asteroidCounts[asteroid.id] || 0;
-        const equipped = state.equippedAsteroids.includes(asteroid.id);
+        const equippedCount = countEquipped(asteroid.id);
+        const equipped = equippedCount > 0;
         const effect = formatBonuses(asteroid, '효과 없음');
         const status = count === 0
           ? '미보유'
-          : (equipped ? '장착 중' : '보관 중') + ' · ×' + count;
+          : equipped
+            ? '장착 ' + equippedCount + ' / ' + count
+            : '보관 중 · ×' + count;
 
         return createCard({
           viewBox: '0 0 64 64',
@@ -3248,18 +3253,23 @@
       saveState();
     }
 
-    /* 클릭으로 장착/해제 (최대 3개) */
-    function toggleAsteroid(id) {
-      if (!state.asteroidCounts[id]) return;
+    function countEquipped(id) {
+      return state.equippedAsteroids.filter((equipped) => equipped === id).length;
+    }
 
-      const index = state.equippedAsteroids.indexOf(id);
-      if (index !== -1) {
-        state.equippedAsteroids.splice(index, 1);
-      } else if (state.equippedAsteroids.length >= MAX_EQUIPPED_ASTEROIDS) {
-        showToast('소행성은 최대 3개까지 장착할 수 있어요');
-        return;
-      } else {
+    /* 클릭할 때마다 한 개씩 장착, 가진 개수만큼 다 장착되면 한 개씩 해제 (최대 3개) */
+    function toggleAsteroid(id) {
+      const owned = state.asteroidCounts[id] || 0;
+      if (!owned) return;
+
+      if (countEquipped(id) < owned) {
+        if (state.equippedAsteroids.length >= MAX_EQUIPPED_ASTEROIDS) {
+          showToast('소행성은 최대 3개까지 장착할 수 있어요');
+          return;
+        }
         state.equippedAsteroids.push(id);
+      } else {
+        state.equippedAsteroids.splice(state.equippedAsteroids.lastIndexOf(id), 1);
       }
 
       renderAsteroidViews();
@@ -3551,6 +3561,17 @@
         playTone(freq, index * 0.07, 0.22, 'triangle', 0.045);
       });
     }
+
+    /* 친구 채팅 알림: 두 번 울리는 짧은 종 + 진동 (소리 끄면 조용히) */
+    function playChatPing() {
+      if (!soundContext()) return;
+
+      playTone(1046.5, 0, 0.12, 'sine', 0.05);
+      playTone(1318.5, 0.13, 0.2, 'sine', 0.045);
+      if (navigator.vibrate) navigator.vibrate([22, 60, 22]);
+    }
+
+    window.planetChatPing = playChatPing;
 
     function updateSoundButton() {
       const label = soundMuted ? '소리 꺼짐' : '소리 켜짐';
@@ -4228,6 +4249,13 @@
   let chatTimer = null;
   let chatLoading = false;
   let chatSeen = new Set();   /* 이미 그린 메시지 id */
+  let unreadSeen = -1;        /* 직전에 확인한 안 읽은 메시지 수 */
+
+  /* 새 친구 메시지 알림 (게임 쪽 소리·진동 사용, 소리 꺼짐이면 조용히) */
+  function notifyNewMessages() {
+    if (ui.chatView && !ui.chatView.hidden) return; /* 보고 있는 중 */
+    if (typeof window.planetChatPing === 'function') window.planetChatPing();
+  }
 
   /* ---------- 저장 ---------- */
   function load() {
@@ -4650,6 +4678,10 @@
       const data = await api('/presence', { token: account.token });
       offlineNoted = false;
       friends = data.friends || [];
+
+      const unreadTotal = friends.reduce((sum, friend) => sum + (friend.unread || 0), 0);
+      if (unreadSeen >= 0 && unreadTotal > unreadSeen) notifyNewMessages();
+      unreadSeen = unreadTotal;
       if (data.me) {
         persist({ ...account, name: data.me.name, code: data.me.code });
         paintProfile();
