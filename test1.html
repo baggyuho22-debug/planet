@@ -1133,6 +1133,66 @@ html, body {
 .market-btn:active:not(:disabled) { transform: translateY(1px); }
 .market-btn:disabled { opacity: 0.3; cursor: default; }
 
+/* ---------- 시장 조정: 좌상단 코인 · 수량 입력 ---------- */
+.coin-hud {
+  left: clamp(16px, 4vw, 26px);
+  top: clamp(16px, 3vh, 26px);
+  bottom: auto;
+}
+
+.room-chip {
+  top: clamp(72px, 11vh, 88px);
+}
+
+.market-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.market-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.market-trade {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.market-qty {
+  width: 58px;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(244, 244, 244, 0.4);
+  border-radius: 10px;
+}
+
+.market-qty:focus {
+  border-color: rgba(244, 244, 244, 0.85);
+  outline: none;
+}
+
+.market-qty::-webkit-outer-spin-button,
+.market-qty::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.market-total {
+  margin-left: auto;
+  font-size: 0.58rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(244, 244, 244, 0.5);
+}
+
 </style>
 </head>
 <body>
@@ -1722,8 +1782,9 @@ html, body {
       </div>
 
       <p class="market-note">
-        행성마다 시세가 5초마다 오르내립니다. 싸게 사서 비쌀 때 팔면 코인이 남습니다.<br />
-        컬렉션 몫 1개는 남기고 팔 수 있고, 같은 행성이 또 나오면 수량이 늘어납니다.
+        행성마다 시세가 5분마다 오르내립니다. 싸게 사서 비쌀 때 팔면 코인이 남습니다.<br />
+        수량을 직접 입력해 한 번에 살 수 있고, 컬렉션 몫 1개는 남기고 팔 수 있습니다.<br />
+        다음 시세 변동까지 <span id="market-timer">05:00</span>
       </p>
 
       <div id="market-list" class="market-list"></div>
@@ -1881,8 +1942,8 @@ html, body {
     mercury: 120, venus: 260, earth: 100, mars: 420,
     jupiter: 340, saturn: 640, uranus: 780, neptune: 950
   };
-  const MARKET_TICK_MS = 5000;
-  const MARKET_GAP = 0.06;   /* 5초마다 최대 ±6% */
+  const MARKET_TICK_MS = 5 * 60 * 1000; /* 5분 */
+  const MARKET_GAP = 0.16;   /* 5분마다 최대 ±16% */
   const MARKET_FLOOR = 0.5;  /* 기준가의 절반까지 하락 */
   const MARKET_CEIL = 2;     /* 기준가의 두 배까지 상승 */
 
@@ -2255,9 +2316,16 @@ html, body {
   /* ---------- 행성 시장 (시세 · 매수/매도) ---------- */
   const coinEl = el('coin-count');
   const marketList = el('market-list');
+  const marketTimer = el('market-timer');
   const marketRows = new Map();
+  let marketNextAt = Date.now() + MARKET_TICK_MS;
 
   const formatCoins = (value) => Math.round(value).toLocaleString('ko-KR');
+
+  function readQuantity(input) {
+    const value = Math.floor(Number(input && input.value));
+    return Number.isFinite(value) && value > 0 ? Math.min(value, 9999) : 1;
+  }
 
   function updateCoinUI() {
     coinEl.textContent = formatCoins(state.coins);
@@ -2271,24 +2339,31 @@ html, body {
       node.className = 'market-row';
       node.dataset.planet = planet.id;
       node.innerHTML =
-        '<svg viewBox="0 0 200 200" aria-hidden="true"><use href="#planet-' + planet.id + '"></use></svg>' +
-        '<div class="market-info">' +
-          '<span class="market-name">' + planet.name + '</span>' +
-          '<span class="market-line">' +
-            '<span class="market-price"></span>' +
-            '<span class="market-change"></span>' +
-          '</span>' +
-          '<span class="market-own"></span>' +
+        '<div class="market-top">' +
+          '<svg viewBox="0 0 200 200" aria-hidden="true"><use href="#planet-' + planet.id + '"></use></svg>' +
+          '<div class="market-info">' +
+            '<span class="market-name">' + planet.name + '</span>' +
+            '<span class="market-line">' +
+              '<span class="market-price"></span>' +
+              '<span class="market-change"></span>' +
+            '</span>' +
+            '<span class="market-own"></span>' +
+          '</div>' +
         '</div>' +
-        '<div class="market-actions">' +
+        '<div class="market-trade">' +
+          '<input class="market-qty" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="' +
+            planet.name + ' 수량" />' +
           '<button class="market-btn is-buy" type="button">사기</button>' +
           '<button class="market-btn is-sell" type="button">팔기</button>' +
+          '<span class="market-total"></span>' +
         '</div>';
 
       marketRows.set(planet.id, {
         price: node.querySelector('.market-price'),
         change: node.querySelector('.market-change'),
         own: node.querySelector('.market-own'),
+        qty: node.querySelector('.market-qty'),
+        total: node.querySelector('.market-total'),
         buy: node.querySelector('.is-buy'),
         sell: node.querySelector('.is-sell')
       });
@@ -2307,6 +2382,9 @@ html, body {
       const count = state.planetCounts[planet.id] || 0;
       const change = quote.prev ? (quote.price - quote.prev) / quote.prev : 0;
 
+      const qty = readQuantity(row.qty);
+      const total = quote.price * qty;
+
       row.price.textContent = formatCoins(quote.price) + ' 코인';
       row.own.textContent = state.owned.has(planet.id)
         ? '보유 ×' + count + ' · 컬렉션 해금'
@@ -2317,41 +2395,44 @@ html, body {
       row.change.classList.toggle('up', change > 0);
       row.change.classList.toggle('down', change < 0);
 
-      row.buy.disabled = state.coins < quote.price;
-      row.buy.setAttribute('aria-label', planet.name + ' 사기, ' + formatCoins(quote.price) + ' 코인');
+      row.total.textContent = '×' + qty + ' = ' + formatCoins(total) + ' 코인';
+      row.buy.disabled = !Number.isFinite(total) || state.coins < total;
+      row.buy.setAttribute('aria-label', planet.name + ' ' + qty + '개 사기, ' + formatCoins(total) + ' 코인');
       row.sell.disabled = count <= 1;
-      row.sell.setAttribute('aria-label', planet.name + ' 팔기, ' + formatCoins(quote.price) + ' 코인');
+      row.sell.setAttribute('aria-label', planet.name + ' ' + qty + '개 팔기, ' + formatCoins(total) + ' 코인');
       row.sell.title = count <= 1 ? '컬렉션 몫 1개는 남겨야 합니다' : '';
     });
   }
 
-  function buyPlanet(id) {
+  function buyPlanet(id, quantity) {
     const planet = byId(PLANETS, id);
     const quote = state.market[id];
     if (!planet || !quote) return;
 
-    if (state.coins < quote.price) {
-      showToast('코인이 부족해요');
+    const qty = Math.max(1, Math.floor(Number(quantity) || 1));
+    const cost = quote.price * qty;
+
+    if (state.coins < cost) {
+      showToast('코인이 부족해요 · 필요 ' + formatCoins(cost) + ' 코인');
       renderMarket();
       return;
     }
 
-    state.coins -= quote.price;
-    state.planetCounts[id] = (state.planetCounts[id] || 0) + 1;
-
     const isNew = !state.owned.has(id);
+    state.coins -= cost;
+    state.planetCounts[id] = (state.planetCounts[id] || 0) + qty;
     state.owned.add(id);
 
     renderSkinGrid();
-    showToast(isNew ? planet.name + ' 해금! · -' + formatCoins(quote.price) + ' 코인'
-      : planet.name + ' 1개 매수 · -' + formatCoins(quote.price) + ' 코인');
+    showToast((isNew ? planet.name + ' 해금! · ' : planet.name + ' ') +
+      '×' + qty + ' 매수 · -' + formatCoins(cost) + ' 코인');
     if (isNew && typeof planetBurst === 'function') planetBurst(id);
 
     renderMarket();
     saveState();
   }
 
-  function sellPlanet(id) {
+  function sellPlanet(id, quantity) {
     const planet = byId(PLANETS, id);
     const quote = state.market[id];
     const count = state.planetCounts[id] || 0;
@@ -2363,10 +2444,15 @@ html, body {
       return;
     }
 
-    state.planetCounts[id] = count - 1;
-    state.coins += quote.price;
+    const wanted = Math.max(1, Math.floor(Number(quantity) || 1));
+    const qty = Math.min(count - 1, wanted);
+    const earned = quote.price * qty;
 
-    showToast(planet.name + ' 1개 매도 · +' + formatCoins(quote.price) + ' 코인');
+    state.planetCounts[id] = count - qty;
+    state.coins += earned;
+
+    showToast(planet.name + ' ×' + qty + ' 매도 · +' + formatCoins(earned) + ' 코인' +
+      (qty < wanted ? ' (최대 ' + qty + '개)' : ''));
     renderMarket();
     saveState();
   }
@@ -2376,7 +2462,7 @@ html, body {
     PLANETS.forEach((planet) => {
       const quote = state.market[planet.id];
       const base = MARKET_BASE[planet.id];
-      const drift = (base - quote.price) * 0.04;
+      const drift = (base - quote.price) * 0.1;
       const noise = quote.price * (Math.random() - 0.5) * MARKET_GAP * 2;
       const next = Math.round(quote.price + drift + noise);
 
@@ -2387,8 +2473,19 @@ html, body {
       ));
     });
 
+    marketNextAt = Date.now() + MARKET_TICK_MS;
+
     if (!panels.market.panel.hidden) renderMarket();
+    else updateMarketTimer();
     saveState();
+  }
+
+  function updateMarketTimer() {
+    const left = Math.max(0, marketNextAt - Date.now());
+    const seconds = Math.ceil(left / 1000);
+    marketTimer.textContent =
+      String(Math.floor(seconds / 60)).padStart(2, '0') + ':' +
+      String(seconds % 60).padStart(2, '0');
   }
 
   /* ---------- 게임 동작 ---------- */
@@ -2827,8 +2924,14 @@ html, body {
     if (!button) return;
     const row = button.closest('.market-row');
     if (!row) return;
-    if (button.classList.contains('is-buy')) buyPlanet(row.dataset.planet);
-    else sellPlanet(row.dataset.planet);
+    const qty = readQuantity(row.querySelector('.market-qty'));
+    if (button.classList.contains('is-buy')) buyPlanet(row.dataset.planet, qty);
+    else sellPlanet(row.dataset.planet, qty);
+  });
+
+  marketList.addEventListener('input', (event) => {
+    if (!event.target.classList.contains('market-qty')) return;
+    renderMarket();
   });
 
   createRoomBtn.addEventListener('click', createRoom);
@@ -2945,6 +3048,7 @@ html, body {
   renderAll();
   setInterval(updateBuffUI, 500);
   setInterval(tickMarket, MARKET_TICK_MS);
+  setInterval(updateMarketTimer, 1000);
 
   /* 공유 링크(#room=XXXX)로 들어오면 그 방에 바로 참여 */
   const initialRoom = (location.hash.match(/room=([A-Za-z0-9]{4})/) || [])[1];
