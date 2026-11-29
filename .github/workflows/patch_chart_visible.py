@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""시세 그래프가 화면에 보이지 않던 문제 수정.
+"""시세 그래프를 '누르면 그 줄만 부드럽게 펼쳐지는' 방식으로 변경.
 
-1) .market-row .market-chart { display:block } 가 [hidden] 을 덮어써서
-   닫은 행의 그래프도 빈 칸으로 남아 있었다 -> [hidden] 규칙 추가
-2) 기록이 1개뿐이라 그래프가 점선 한 줄이었다 -> 시작할 때 지난 시세 12개를 채운다
-3) 그래프를 열면 그 행이 화면 안으로 스크롤되게 한다
-4) 행을 눌러 열 수 있다는 표시(▾/▴) 추가
+- 닫힌 행에는 그래프 자리(공백)가 아예 남지 않는다 (max-height: 0)
+- 행을 누르면 그 행의 그래프 영역만 height 전환으로 펼쳐진다
+- 펼친 뒤에는 그래프가 화면 가운데로 스크롤된다
 """
 import sys
 
@@ -19,14 +17,45 @@ def apply(old, new, label):
     html = html.replace(old, new, 1)
 
 
-# 1) hidden 무시 버그
-if '.market-row .market-chart[hidden]' not in html:
+# 1) 행 사이 gap 을 없애고, 펼칠 때만 여백을 준다
+if 'gap: 0;\n}\n\n.market-top {' not in html:
     apply(
-        """.market-row .market-chart {
-  display: block;
-  width: 100%;
+        """.market-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 }
 """,
+        """.market-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+""",
+        'row gap reset',
+    )
+
+if 'margin-top: 8px;\n  gap: 6px;' not in html:
+    apply(
+        """.market-trade {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+""",
+        """.market-trade {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+  gap: 6px;
+}
+""",
+        'trade margin',
+    )
+
+# 2) hidden 토글 -> 높이 전환
+if 'max-height: 220px' not in html:
+    apply(
         """.market-row .market-chart {
   display: block;
   width: 100%;
@@ -36,96 +65,67 @@ if '.market-row .market-chart[hidden]' not in html:
   display: none;
 }
 """,
-        'chart hidden css',
-    )
-
-# 2) 행 클릭 표시
-if '.market-top::after' not in html:
-    apply(
-        """/* ---------- 시세 그래프 ---------- */
-.market-top { cursor: pointer; }
-""",
-        """/* ---------- 시세 그래프 ---------- */
-.market-top { cursor: pointer; }
-
-.market-top::after {
-  content: '▾';
-  flex: 0 0 auto;
-  font-size: 0.7rem;
-  line-height: 1;
-  color: rgba(244, 244, 244, 0.45);
+        """.market-row .market-chart {
+  display: block;
+  width: 100%;
+  max-height: 0;
+  padding: 0 2px;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 260ms ease, opacity 160ms ease,
+    margin-top 260ms ease, padding 260ms ease;
 }
 
-.market-top.is-open::after {
-  content: '▴';
-  color: rgba(244, 244, 244, 0.85);
+.market-row .market-chart.is-open {
+  max-height: 220px;
+  margin-top: 8px;
+  padding: 8px 2px 2px;
+  opacity: 1;
 }
 """,
-        'chart toggle chevron',
+        'chart height transition css',
     )
 
-# 3) 시작 시 지난 시세 채우기
-if 'function seedHistory' not in html:
+# 3) 마크업: hidden 속성 제거
+if '<div class="market-chart" hidden>' in html:
     apply(
-        """  const MARKET_HISTORY_MAX = 48; /* 최근 48회(5분 간격) 기록 */
-
-  const freshHistory = () => Object.fromEntries(
-    PLANETS.map((planet) => [planet.id, [MARKET_BASE[planet.id]]])
-  );
-""",
-        """  const MARKET_HISTORY_MAX = 48; /* 최근 48회(5분 간격) 기록 */
-  const MARKET_HISTORY_SEED = 12; /* 시작할 때 미리 채워 두는 지난 시세 */
-
-  /* 기준가에서 거꾸로 걸어가며 지난 시세를 만든다 (처음부터 그래프가 보이도록) */
-  function seedHistory(base) {
-    const points = [base];
-    let price = base;
-
-    while (points.length < MARKET_HISTORY_SEED) {
-      const drift = (price - base) * 0.12;
-      const noise = price * (Math.random() - 0.5) * MARKET_GAP * 2;
-      price = Math.round(price + drift + noise);
-      price = Math.max(
-        Math.round(base * MARKET_FLOOR),
-        Math.min(Math.round(base * MARKET_CEIL), price)
-      );
-      if (!Number.isFinite(price) || price < 10) price = base;
-      points.unshift(price);
-    }
-
-    return points;
-  }
-
-  const freshHistory = () => Object.fromEntries(
-    PLANETS.map((planet) => [planet.id, seedHistory(MARKET_BASE[planet.id])])
-  );
-""",
-        'seedHistory helper',
+        """'<div class="market-chart" hidden>' +""",
+        """'<div class="market-chart" aria-hidden="true">' +""",
+        'chart markup',
     )
 
-# 4) 예전 저장본(기록 1개)도 채워 준다
-if 'clean.length > 1' not in html:
+# 4) 토글 로직
+if "row.chart.classList.toggle('is-open', open)" not in html:
     apply(
-        """        state.history[planet.id] = clean.length > 0 ? clean : [state.market[planet.id].price];""",
-        """        state.history[planet.id] = clean.length > 1
-          ? clean
-          : seedHistory(state.market[planet.id].price);""",
-        'loadState history seed',
-    )
-
-# 5) 그래프를 열면 화면 안으로
-if "row.chart.scrollIntoView" not in html:
-    apply(
-        """      row.top.classList.toggle('is-open', open);
-      if (open) drawChart(key);""",
-        """      row.top.classList.toggle('is-open', open);
+        """    marketRows.forEach((row, key) => {
+      const open = key === openChartId;
+      row.chart.hidden = !open;
+      row.top.classList.toggle('is-open', open);
       if (open) {
         drawChart(key);
         if (typeof row.chart.scrollIntoView === 'function') {
           row.chart.scrollIntoView({ block: 'center' });
         }
-      }""",
-        'toggleChart scrollIntoView',
+      }
+    });""",
+        """    marketRows.forEach((row, key) => {
+      const open = key === openChartId;
+      row.chart.classList.toggle('is-open', open);
+      row.chart.setAttribute('aria-hidden', open ? 'false' : 'true');
+      row.top.classList.toggle('is-open', open);
+      if (open) drawChart(key);
+    });
+
+    /* 펼침이 끝난 뒤에 그래프가 화면 안에 오도록 */
+    const opened = openChartId ? marketRows.get(openChartId) : null;
+    if (opened) {
+      setTimeout(() => {
+        if (!opened.chart.classList.contains('is-open')) return;
+        if (typeof opened.chart.scrollIntoView !== 'function') return;
+        opened.chart.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 300);
+    }""",
+        'toggleChart animation',
     )
 
 open(dst, 'w', encoding='utf-8').write(html)
