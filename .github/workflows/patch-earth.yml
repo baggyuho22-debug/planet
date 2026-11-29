@@ -1,0 +1,48 @@
+name: patch-earth
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    if: "!startsWith(github.event.head_commit.message, '[auto]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: use test1 earth design in test3
+        run: |
+          cat > /tmp/p.py << 'PYEOF'
+          import sys
+          G = '      <svg class="globe" viewBox="0 0 200 200" role="img" aria-label="지구">'
+          T = '      <div class="title-block">'
+          S = '      <symbol id="planet-earth" viewBox="0 0 200 200">'
+          E = '      </symbol>'
+          C = '      <!-- 지구'
+          t, s = sys.argv[1], sys.argv[2]
+          h = open(t, encoding='utf-8').read()
+          o = open(s, encoding='utf-8').read()
+          gs = h.index(G); ge = h.index(T, gs)
+          if 'earthLandPaths' in h[gs:ge]:
+              print('already applied')
+              sys.exit(0)
+          a = o.index(G); b = o.index(T, a)
+          globe = o[a:b].rstrip() + '\n\n'
+          p = o.index(S); q = o.index(E, p) + len(E) + 1
+          c = o.rindex(C, 0, p)
+          symbol = o[c:q]
+          h = h[:gs] + globe + h[ge:]
+          p = h.index(S); c = h.rindex(C, 0, p); q = h.index(E, p) + len(E) + 1
+          h = h[:c] + symbol + h[q:]
+          assert 'earthClipToon' not in h and 'url(#ocean)' not in h and 'url(#pEarthOcean)' in h
+          open(t, 'w', encoding='utf-8').write(h)
+          print(len(h.encode()), 'bytes')
+          PYEOF
+          python3 /tmp/p.py test3.html test1.html
+          wc -c test3.html
+          git config user.name "planet-bot"
+          git config user.email "planet-bot@users.noreply.github.com"
+          git add test3.html
+          git commit -m "[auto] test3.html: test1 earth design"
+          git push
