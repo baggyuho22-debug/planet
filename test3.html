@@ -1647,6 +1647,183 @@
   text-align: center;
   color: rgba(244, 244, 244, 0.34);
 }
+
+.friend-home {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.friend-home[hidden] { display: none; }
+
+.friend-row.is-chat { cursor: pointer; }
+.friend-row.is-chat:hover { background: rgba(255, 255, 255, 0.07); }
+
+.unread-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.54rem;
+  font-weight: 800;
+  color: #000;
+  background: #7ed957;
+  border-radius: 9px;
+}
+
+/* 친구와의 채팅 */
+.chat-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.chat-view[hidden] { display: none; }
+
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(244, 244, 244, 0.16);
+}
+
+.chat-back {
+  width: 34px;
+  height: 34px;
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: #fff;
+  background: transparent;
+  border: 1px solid rgba(244, 244, 244, 0.4);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.chat-back:hover { background: rgba(255, 255, 255, 0.1); }
+
+.chat-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chat-who strong {
+  font-size: 0.84rem;
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+
+.chat-state {
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(244, 244, 244, 0.4);
+}
+
+.chat-state.is-on { color: #7ed957; }
+
+.chat-head code {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.54rem;
+  letter-spacing: 0.08em;
+  color: rgba(244, 244, 244, 0.3);
+}
+
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-height: 120px;
+  padding: 4px 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat-msg {
+  max-width: 80%;
+  padding: 9px 12px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  border-radius: 12px;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.chat-msg.is-mine {
+  align-self: flex-end;
+  color: #000;
+  background: #f4f4f4;
+  border-bottom-right-radius: 3px;
+}
+
+.chat-msg.is-theirs {
+  align-self: flex-start;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(244, 244, 244, 0.14);
+  border-bottom-left-radius: 3px;
+}
+
+.chat-time {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.5rem;
+  letter-spacing: 0.06em;
+  opacity: 0.5;
+  text-align: right;
+}
+
+.chat-hint {
+  margin: 0;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: rgba(244, 244, 244, 0.32);
+}
+
+.chat-hint[hidden] { display: none; }
+
+.chat-form { display: flex; gap: 8px; }
+
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 0.82rem;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(244, 244, 244, 0.28);
+  border-radius: 0;
+  outline: none;
+}
+
+.chat-input:focus { border-color: #fff; }
+.chat-input::placeholder { color: rgba(244, 244, 244, 0.26); font-size: 0.72rem; }
+
+.chat-send {
+  padding: 12px 16px;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #000;
+  background: #f4f4f4;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.chat-send:active { opacity: 0.75; }
 </style>
 </head>
 <body>
@@ -3929,33 +4106,55 @@
         <button id="friend-close" class="panel-close" type="button" aria-label="닫기">✕</button>
       </div>
 
-      <div class="friend-me">
-        <p class="friend-label">내 코드</p>
-        <div class="friend-code-row">
-          <code id="friend-my-code">PL-0000-0000</code>
-          <button id="friend-copy" class="friend-copy" type="button">복사</button>
-        </div>
-        <p class="friend-name-row">이름 <strong id="friend-my-name">-</strong></p>
-        <p class="friend-name-row">전화번호 <strong id="friend-my-phone">-</strong></p>
+      <div id="friend-home" class="friend-home">
+        <div class="friend-me">
+          <p class="friend-label">내 코드</p>
+          <div class="friend-code-row">
+            <code id="friend-my-code">PL-0000-0000</code>
+            <button id="friend-copy" class="friend-copy" type="button">복사</button>
+          </div>
+          <p class="friend-name-row">이름 <strong id="friend-my-name">-</strong></p>
+          <p class="friend-name-row">전화번호 <strong id="friend-my-phone">-</strong></p>
 
-        <form id="phone-form" class="friend-form" autocomplete="off">
-          <input id="phone-input" class="friend-input" type="tel" maxlength="13"
-                 placeholder="번호 등록 · 010-1234-5678" autocomplete="tel" spellcheck="false" />
-          <button class="friend-add" type="submit">저장</button>
+          <form id="phone-form" class="friend-form" autocomplete="off">
+            <input id="phone-input" class="friend-input" type="tel" maxlength="13"
+                   placeholder="번호 등록 · 010-1234-5678" autocomplete="tel" spellcheck="false" />
+            <button class="friend-add" type="submit">저장</button>
+          </form>
+          <p class="friend-hint">번호를 등록해 두면 잊어버린 비밀번호를 문자로 재설정할 수 있어요.</p>
+        </div>
+
+        <form id="friend-form" class="friend-form" autocomplete="off">
+          <input id="friend-code-input" class="friend-input" type="text" maxlength="12"
+                 placeholder="친구 코드 (PL-XXXX-XXXX)" autocomplete="off" spellcheck="false"
+                 autocapitalize="characters" />
+          <button class="friend-add" type="submit">추가</button>
         </form>
-        <p class="friend-hint">번호를 등록해 두면 잊어버린 비밀번호를 문자로 재설정할 수 있어요.</p>
+
+        <p id="friend-msg" class="friend-msg" role="status"></p>
+
+        <ul id="friend-list" class="friend-list"></ul>
       </div>
 
-      <form id="friend-form" class="friend-form" autocomplete="off">
-        <input id="friend-code-input" class="friend-input" type="text" maxlength="12"
-               placeholder="친구 코드 (PL-XXXX-XXXX)" autocomplete="off" spellcheck="false"
-               autocapitalize="characters" />
-        <button class="friend-add" type="submit">추가</button>
-      </form>
+      <div id="chat-view" class="chat-view" hidden>
+        <div class="chat-head">
+          <button id="chat-back" class="chat-back" type="button" aria-label="친구 목록으로">‹</button>
+          <div class="chat-who">
+            <strong id="chat-name">-</strong>
+            <span id="chat-state" class="chat-state">오프라인</span>
+          </div>
+          <code id="chat-code"></code>
+        </div>
 
-      <p id="friend-msg" class="friend-msg" role="status"></p>
+        <div id="chat-log" class="chat-log" role="log" aria-live="polite"></div>
+        <p id="chat-empty" class="chat-hint">첫 메시지를 보내 보세요.</p>
 
-      <ul id="friend-list" class="friend-list"></ul>
+        <form id="chat-form" class="chat-form" autocomplete="off">
+          <input id="chat-input" class="chat-input" type="text" maxlength="300"
+                 placeholder="메시지 보내기" autocomplete="off" spellcheck="false" />
+          <button class="chat-send" type="submit">보내기</button>
+        </form>
+      </div>
     </section>
 
   <script>
@@ -4004,7 +4203,17 @@
     addForm: document.getElementById('friend-form'),
     codeInput: document.getElementById('friend-code-input'),
     msg: document.getElementById('friend-msg'),
-    list: document.getElementById('friend-list')
+    list: document.getElementById('friend-list'),
+    home: document.getElementById('friend-home'),
+    chatView: document.getElementById('chat-view'),
+    chatBack: document.getElementById('chat-back'),
+    chatName: document.getElementById('chat-name'),
+    chatState: document.getElementById('chat-state'),
+    chatCode: document.getElementById('chat-code'),
+    chatLog: document.getElementById('chat-log'),
+    chatEmpty: document.getElementById('chat-empty'),
+    chatForm: document.getElementById('chat-form'),
+    chatInput: document.getElementById('chat-input')
   };
 
   let account = load();
@@ -4014,6 +4223,11 @@
   let offlineNoted = false;
   let mode = 'signup';
   let sentPhone = '';
+  let chatFriend = null;      /* 지금 열린 대화 상대 */
+  let chatLastId = 0;
+  let chatTimer = null;
+  let chatLoading = false;
+  let chatSeen = new Set();   /* 이미 그린 메시지 id */
 
   /* ---------- 저장 ---------- */
   function load() {
@@ -4411,12 +4625,17 @@
   });
 
   /* ---------- 접속 상태 ---------- */
+  let loopTick = 0;
+
   function startLoop() {
     stopLoop();
+    loopTick = 0;
     timer = setInterval(() => {
       if (document.hidden) return;
-      refreshPresence();
-    }, REFRESH_MS);
+      loopTick += 1;
+      /* 친구 패널을 열어 둔 동안에는 읽지 않은 메시지를 빨리 보여준다 */
+      if (!ui.panel.hidden || loopTick % 3 === 0) refreshPresence();
+    }, REFRESH_MS / 3);
   }
 
   function stopLoop() {
@@ -4468,7 +4687,11 @@
 
     const nodes = friends.map((friend) => {
       const row = document.createElement('li');
-      row.className = 'friend-row';
+      row.className = 'friend-row is-chat';
+      row.dataset.code = friend.code;
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
+      row.setAttribute('aria-label', friend.name + '와 채팅 열기');
 
       const dot = document.createElement('span');
       dot.className = 'friend-dot' + (friend.online ? ' is-on' : '');
@@ -4482,10 +4705,18 @@
       state.className = 'friend-state' + (friend.online ? ' is-on-text' : '');
       state.textContent = friend.online ? '온라인' : '오프라인';
 
+      row.append(dot, name, state);
+
+      if (friend.unread > 0) {
+        const badge = document.createElement('span');
+        badge.className = 'unread-badge';
+        badge.textContent = friend.unread > 9 ? '9+' : String(friend.unread);
+        row.append(badge);
+      }
+
       const code = document.createElement('code');
       code.textContent = friend.code;
-
-      row.append(dot, name, state, code);
+      row.append(code);
       return row;
     });
 
@@ -4497,13 +4728,171 @@
       if (panel !== ui.panel) panel.hidden = true;
     });
     ui.panel.hidden = false;
+    closeChat();
     renderFriends();
     refreshPresence();
   }
 
   ui.btn.addEventListener('click', openFriendPanel);
   if (ui.startBtn) ui.startBtn.addEventListener('click', openFriendPanel);
-  ui.close.addEventListener('click', () => { ui.panel.hidden = true; ui.btn.focus(); });
+  ui.close.addEventListener('click', () => {
+    closeChat();
+    ui.panel.hidden = true;
+    ui.btn.focus();
+  });
+
+  /* ---------- 친구와의 채팅 ---------- */
+  function chatTime(ms) {
+    const date = new Date(ms);
+    return String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+  }
+
+  function appendMessages(list) {
+    list.forEach((message) => {
+      if (chatSeen.has(message.id)) return;
+      chatSeen.add(message.id);
+
+      const bubble = document.createElement('div');
+      bubble.className = 'chat-msg ' + (message.mine ? 'is-mine' : 'is-theirs');
+      bubble.textContent = message.body;
+
+      const time = document.createElement('span');
+      time.className = 'chat-time';
+      time.textContent = chatTime(message.createdAt);
+      bubble.append(time);
+
+      ui.chatLog.append(bubble);
+      chatLastId = Math.max(chatLastId, message.id);
+    });
+
+    ui.chatLog.scrollTop = ui.chatLog.scrollHeight;
+    ui.chatEmpty.hidden = ui.chatLog.childElementCount > 0;
+  }
+
+  async function loadChat() {
+    if (!account || !chatFriend || chatLoading) return;
+    chatLoading = true;
+
+    try {
+      const data = await api('/chat?token=' + encodeURIComponent(account.token) +
+        '&code=' + encodeURIComponent(chatFriend.code) + '&after=' + chatLastId);
+
+      if (data.friend) {
+        chatFriend.name = data.friend.name;
+        ui.chatName.textContent = data.friend.name;
+        ui.chatCode.textContent = data.friend.code;
+        ui.chatState.textContent = data.friend.online ? '온라인' : '오프라인';
+        ui.chatState.classList.toggle('is-on', Boolean(data.friend.online));
+      }
+
+      if (data.messages && data.messages.length) appendMessages(data.messages);
+      ui.chatEmpty.hidden = ui.chatLog.childElementCount > 0;
+
+      const known = friends.find((item) => item.code === chatFriend.code);
+      if (known && known.unread) known.unread = 0;
+    } catch (error) {
+      if (error.status === 401) {
+        resetAccount('계정 정보가 사라졌습니다. 다시 로그인해 주세요');
+      } else if (error.code === 'not-friend') {
+        closeChat();
+        setMessage('친구만 채팅할 수 있습니다', true);
+      } else if (error.code === 'not-found') {
+        closeChat();
+        setMessage('상대 계정을 찾을 수 없습니다', true);
+      }
+    } finally {
+      chatLoading = false;
+    }
+  }
+
+  function startChatLoop() {
+    stopChatLoop();
+    chatTimer = setInterval(() => {
+      if (!document.hidden) loadChat();
+    }, 2500);
+  }
+
+  function stopChatLoop() {
+    if (chatTimer) clearInterval(chatTimer);
+    chatTimer = null;
+  }
+
+  function openChat(code) {
+    const friend = friends.find((item) => item.code === code);
+    if (!friend) return;
+
+    chatFriend = { code: friend.code, name: friend.name };
+    chatLastId = 0;
+    chatLoading = false;
+    chatSeen = new Set();
+    ui.chatLog.replaceChildren();
+    ui.chatEmpty.hidden = false;
+    ui.chatName.textContent = friend.name;
+    ui.chatCode.textContent = friend.code;
+    ui.chatState.textContent = friend.online ? '온라인' : '오프라인';
+    ui.chatState.classList.toggle('is-on', Boolean(friend.online));
+
+    ui.home.hidden = true;
+    ui.chatView.hidden = false;
+
+    loadChat();
+    startChatLoop();
+    setTimeout(() => ui.chatInput.focus(), 140);
+  }
+
+  function closeChat() {
+    stopChatLoop();
+    chatFriend = null;
+    chatLastId = 0;
+    if (ui.chatView) ui.chatView.hidden = true;
+    if (ui.home) ui.home.hidden = false;
+  }
+
+  ui.list.addEventListener('click', (event) => {
+    const row = event.target.closest('.friend-row');
+    if (!row || !row.dataset.code) return;
+    openChat(row.dataset.code);
+  });
+
+  ui.list.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const row = event.target.closest('.friend-row');
+    if (!row || !row.dataset.code) return;
+    event.preventDefault();
+    openChat(row.dataset.code);
+  });
+
+  ui.chatBack.addEventListener('click', () => {
+    closeChat();
+    renderFriends();
+    ui.btn.focus();
+  });
+
+  ui.chatForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!account || !chatFriend) return;
+
+    const text = ui.chatInput.value.trim();
+    if (!text) return;
+    ui.chatInput.value = '';
+
+    try {
+      const result = await api('/chat', { token: account.token, code: chatFriend.code, body: text });
+
+      /* 보낸 메시지는 응답의 id로 바로 그린다 (다음 조회를 기다리지 않게) */
+      if (result && result.id) {
+        appendMessages([{ id: result.id, mine: true, body: text, createdAt: Date.now() }]);
+      } else {
+        await loadChat();
+      }
+    } catch (error) {
+      ui.chatInput.value = text;
+      if (error.code === 'bad-message') setMessage('메시지는 300자까지 보낼 수 있습니다', true);
+      else if (error.code === 'not-friend') setMessage('친구만 채팅할 수 있습니다', true);
+      else if (error.status === 401) resetAccount('계정 정보가 사라졌습니다. 다시 로그인해 주세요');
+      else setMessage('메시지를 보내지 못했습니다', true);
+    }
+  });
 
   document.addEventListener('click', (event) => {
     const hud = event.target.closest('.hud-btn');
@@ -4511,7 +4900,13 @@
   });
 
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !ui.panel.hidden) ui.panel.hidden = true;
+    if (event.key !== 'Escape' || ui.panel.hidden) return;
+    if (!ui.chatView.hidden) {
+      closeChat();
+      renderFriends();
+      return;
+    }
+    ui.panel.hidden = true;
   });
 
   /* ---------- 친구 추가 ---------- */
