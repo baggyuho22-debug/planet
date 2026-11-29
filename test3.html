@@ -1383,6 +1383,32 @@
 
 .account-error.is-ok { color: #7ed957; }
 
+.account-links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.account-note {
+  margin: 0;
+  font-size: 0.66rem;
+  line-height: 1.65;
+  color: rgba(126, 217, 87, 0.9);
+}
+
+.account-note[hidden] { display: none; }
+
+.account-field[hidden] { display: none; }
+
+.friend-hint {
+  margin: 0;
+  font-size: 0.56rem;
+  line-height: 1.6;
+  color: rgba(244, 244, 244, 0.3);
+}
+
 .account-switch {
   margin: 2px 0 0;
   padding: 8px;
@@ -1600,22 +1626,40 @@
         다른 기기에서도 같은 이름과 비밀번호로 로그인할 수 있어요.
       </p>
 
-      <label class="account-field">
+      <label id="field-name" class="account-field">
         <span>이름</span>
         <input id="account-name" type="text" maxlength="10" placeholder="2~10자"
                autocomplete="off" spellcheck="false" autocapitalize="off" />
       </label>
 
-      <label class="account-field">
-        <span>비밀번호</span>
+      <label id="field-phone" class="account-field">
+        <span>전화번호</span>
+        <input id="account-phone" type="tel" maxlength="13" placeholder="010-1234-5678"
+               autocomplete="tel" spellcheck="false" />
+      </label>
+
+      <label id="field-password" class="account-field">
+        <span id="account-password-label">비밀번호</span>
         <input id="account-password" type="password" maxlength="30" placeholder="4자 이상"
                autocomplete="new-password" spellcheck="false" />
+      </label>
+
+      <label id="field-code" class="account-field" hidden>
+        <span>인증코드</span>
+        <input id="account-code" type="text" maxlength="6" placeholder="문자로 받은 6자리"
+               inputmode="numeric" autocomplete="one-time-code" spellcheck="false" />
       </label>
 
       <p id="account-error" class="account-error" role="alert"></p>
 
       <button id="account-submit" class="start-btn" type="submit">시작하기</button>
-      <button id="account-switch" class="account-switch" type="button">이미 계정이 있나요? 로그인</button>
+
+      <div class="account-links">
+        <button id="account-switch" class="account-switch" type="button">이미 계정이 있나요? 로그인</button>
+        <button id="account-forgot" class="account-switch" type="button" hidden>비밀번호를 잊으셨나요?</button>
+      </div>
+
+      <p id="account-note" class="account-note" hidden></p>
     </form>
   </section>
 
@@ -3793,6 +3837,14 @@
           <button id="friend-copy" class="friend-copy" type="button">복사</button>
         </div>
         <p class="friend-name-row">이름 <strong id="friend-my-name">-</strong></p>
+        <p class="friend-name-row">전화번호 <strong id="friend-my-phone">-</strong></p>
+
+        <form id="phone-form" class="friend-form" autocomplete="off">
+          <input id="phone-input" class="friend-input" type="tel" maxlength="13"
+                 placeholder="번호 등록 · 010-1234-5678" autocomplete="tel" spellcheck="false" />
+          <button class="friend-add" type="submit">저장</button>
+        </form>
+        <p class="friend-hint">번호를 등록해 두면 잊어버린 비밀번호를 문자로 재설정할 수 있어요.</p>
       </div>
 
       <form id="friend-form" class="friend-form" autocomplete="off">
@@ -3821,13 +3873,22 @@
   const ui = {
     screen: document.getElementById('account-screen'),
     form: document.getElementById('account-form'),
-    name: document.getElementById('account-name'),
-    password: document.getElementById('account-password'),
     title: document.getElementById('account-title'),
     desc: document.getElementById('account-desc'),
-    switchBtn: document.getElementById('account-switch'),
+    name: document.getElementById('account-name'),
+    phone: document.getElementById('account-phone'),
+    password: document.getElementById('account-password'),
+    passwordLabel: document.getElementById('account-password-label'),
+    code: document.getElementById('account-code'),
+    fieldName: document.getElementById('field-name'),
+    fieldPhone: document.getElementById('field-phone'),
+    fieldPassword: document.getElementById('field-password'),
+    fieldCode: document.getElementById('field-code'),
     error: document.getElementById('account-error'),
+    note: document.getElementById('account-note'),
     submit: document.getElementById('account-submit'),
+    switchBtn: document.getElementById('account-switch'),
+    forgot: document.getElementById('account-forgot'),
     chip: document.getElementById('account-chip'),
     chipName: document.getElementById('account-chip-name'),
     chipCode: document.getElementById('account-chip-code'),
@@ -3837,6 +3898,9 @@
     close: document.getElementById('friend-close'),
     myCode: document.getElementById('friend-my-code'),
     myName: document.getElementById('friend-my-name'),
+    myPhone: document.getElementById('friend-my-phone'),
+    phoneForm: document.getElementById('phone-form'),
+    phoneInput: document.getElementById('phone-input'),
     copy: document.getElementById('friend-copy'),
     addForm: document.getElementById('friend-form'),
     codeInput: document.getElementById('friend-code-input'),
@@ -3849,6 +3913,8 @@
   let timer = null;
   let busy = false;
   let offlineNoted = false;
+  let mode = 'signup';
+  let sentPhone = '';
 
   /* ---------- 저장 ---------- */
   function load() {
@@ -3900,15 +3966,21 @@
       const failed = new Error(data.error || 'http-' + response.status);
       failed.status = response.status;
       failed.code = data.error || '';
+      failed.data = data;
       throw failed;
     }
     return data;
   }
 
-  /* ---------- 화면 ---------- */
+  /* ---------- 입력 검사 ---------- */
   function setError(text, ok) {
     ui.error.textContent = text || '';
     ui.error.classList.toggle('is-ok', Boolean(ok));
+  }
+
+  function setNote(text) {
+    ui.note.textContent = text || '';
+    ui.note.hidden = !text;
   }
 
   function validateName(raw) {
@@ -3919,6 +3991,107 @@
     return { name };
   }
 
+  function validatePassword(raw) {
+    const password = String(raw || '');
+    if (password.length < 4) return { error: '비밀번호는 4자 이상이어야 합니다' };
+    if (password.length > 30) return { error: '비밀번호는 30자까지 가능합니다' };
+    return { password };
+  }
+
+  function phoneDigits(raw) {
+    let digits = String(raw || '').replace(/\D/g, '');
+    if (digits.startsWith('82')) digits = '0' + digits.slice(2);
+    return digits;
+  }
+
+  function validatePhone(raw) {
+    const digits = phoneDigits(raw);
+    if (!/^01[016789]\d{7,8}$/.test(digits)) return { error: '전화번호를 확인해 주세요 (010-1234-5678)' };
+    return { phone: digits };
+  }
+
+  function formatPhone(digits) {
+    if (digits.length === 11) return digits.slice(0, 3) + '-' + digits.slice(3, 7) + '-' + digits.slice(7);
+    if (digits.length === 10) return digits.slice(0, 3) + '-' + digits.slice(3, 6) + '-' + digits.slice(6);
+    return digits;
+  }
+
+  /* ---------- 화면 모드 ---------- */
+  const MODES = {
+    signup: {
+      title: '가입하기',
+      desc: '이름·비밀번호·전화번호를 정하면 고유 코드가 만들어집니다.<br />다른 기기에서도 로그인할 수 있어요.',
+      submit: '시작하기',
+      name: true, phone: true, password: true, code: false,
+      passwordLabel: '비밀번호', passwordPlaceholder: '4자 이상',
+      switchText: '이미 계정이 있나요? 로그인',
+      forgot: false
+    },
+    login: {
+      title: '로그인',
+      desc: '이름과 비밀번호를 입력하면 어느 기기에서든 이어서 할 수 있어요.',
+      submit: '로그인',
+      name: true, phone: false, password: true, code: false,
+      passwordLabel: '비밀번호', passwordPlaceholder: '4자 이상',
+      switchText: '처음이신가요? 가입하기',
+      forgot: true
+    },
+    reset: {
+      title: '비밀번호 재설정',
+      desc: '가입할 때 등록한 전화번호로 인증코드를 보내 드립니다.',
+      submit: '인증코드 받기',
+      name: false, phone: true, password: false, code: false,
+      passwordLabel: '새 비밀번호', passwordPlaceholder: '4자 이상',
+      switchText: '로그인으로 돌아가기',
+      forgot: false
+    },
+    verify: {
+      title: '비밀번호 재설정',
+      desc: '문자로 받은 6자리 인증코드와 새 비밀번호를 입력해 주세요.',
+      submit: '비밀번호 재설정',
+      name: false, phone: true, password: true, code: true,
+      passwordLabel: '새 비밀번호', passwordPlaceholder: '4자 이상',
+      switchText: '로그인으로 돌아가기',
+      forgot: false
+    }
+  };
+
+  function setMode(next) {
+    mode = next;
+    const config = MODES[next];
+    if (!config) return;
+
+    ui.title.textContent = config.title;
+    ui.desc.innerHTML = config.desc;
+    ui.submit.textContent = config.submit;
+    ui.switchBtn.textContent = config.switchText;
+    ui.forgot.hidden = !config.forgot;
+
+    ui.fieldName.hidden = !config.name;
+    ui.fieldPhone.hidden = !config.phone;
+    ui.fieldPassword.hidden = !config.password;
+    ui.fieldCode.hidden = !config.code;
+
+    ui.passwordLabel.textContent = config.passwordLabel;
+    ui.password.placeholder = config.passwordPlaceholder;
+    ui.password.autocomplete = next === 'login' ? 'current-password' : 'new-password';
+
+    setError('');
+    setNote('');
+  }
+
+  ui.switchBtn.addEventListener('click', () => {
+    setMode(mode === 'login' || mode === 'reset' || mode === 'verify' ? 'signup' : 'login');
+    ui.name.focus();
+  });
+
+  ui.forgot.addEventListener('click', () => {
+    sentPhone = '';
+    setMode('reset');
+    ui.phone.focus();
+  });
+
+  /* ---------- 프로필 ---------- */
   function paintProfile() {
     if (!account) return;
     ui.chipName.textContent = account.name;
@@ -3928,11 +4101,21 @@
     ui.chip.hidden = false;
   }
 
+  function paintPhone(phoneMasked) {
+    ui.myPhone.textContent = phoneMasked || '미등록';
+  }
+
   function enterGameUi() {
     ui.screen.hidden = true;
     paintProfile();
     refreshPresence();
     startLoop();
+  }
+
+  function storeAccount(data) {
+    persist({ id: data.id, name: data.name, code: data.code, token: data.token });
+    ui.form.reset();
+    enterGameUi();
   }
 
   function resetAccount(message) {
@@ -3947,43 +4130,86 @@
     setTimeout(() => ui.name.focus(), 220);
   }
 
-  /* ---------- 가입 / 로그인 ---------- */
-  let mode = 'signup';
-
-  function setMode(next) {
-    mode = next;
-    const signingUp = next === 'signup';
-    ui.title.textContent = signingUp ? '가입하기' : '로그인';
-    ui.desc.innerHTML = signingUp
-      ? '이름과 비밀번호를 정하면 고유 코드가 만들어집니다.<br />다른 기기에서도 같은 이름과 비밀번호로 로그인할 수 있어요.'
-      : '이름과 비밀번호를 입력하면 어느 기기에서든 이어서 할 수 있어요.';
-    ui.submit.textContent = signingUp ? '시작하기' : '로그인';
-    ui.switchBtn.textContent = signingUp ? '이미 계정이 있나요? 로그인' : '처음이신가요? 가입하기';
-    ui.password.autocomplete = signingUp ? 'new-password' : 'current-password';
-    setError('');
-  }
-
-  ui.switchBtn.addEventListener('click', () => {
-    setMode(mode === 'signup' ? 'login' : 'signup');
-    ui.name.focus();
-  });
-
-  function validatePassword(raw) {
-    const password = String(raw || '');
-    if (password.length < 4) return { error: '비밀번호는 4자 이상이어야 합니다' };
-    if (password.length > 30) return { error: '비밀번호는 30자까지 가능합니다' };
-    return { password };
-  }
-
-  function storeAccount(data) {
-    persist({ id: data.id, name: data.name, code: data.code, token: data.token });
-    ui.form.reset();
-    enterGameUi();
-  }
-
+  /* ---------- 가입 / 로그인 / 재설정 ---------- */
   ui.form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (busy) return;
+
+    const config = MODES[mode];
+
+    if (mode === 'reset') {
+      const checkedPhone = validatePhone(ui.phone.value);
+      if (checkedPhone.error) {
+        setError(checkedPhone.error);
+        ui.phone.focus();
+        return;
+      }
+
+      busy = true;
+      ui.submit.disabled = true;
+      setError('');
+      try {
+        const result = await api('/reset/start', { phone: checkedPhone.phone });
+        sentPhone = checkedPhone.phone;
+        ui.phone.value = formatPhone(sentPhone);
+        setMode('verify');
+        setNote(result.debugCode
+          ? '문자 발송 설정 전이라 임시 코드입니다: ' + result.debugCode
+          : '인증코드를 문자로 보냈습니다. 5분 안에 입력해 주세요.');
+        ui.code.focus();
+      } catch (error) {
+        if (error.code === 'no-phone') setError('등록된 번호가 없습니다. 가입할 때 쓴 번호인지 확인해 주세요');
+        else if (error.code === 'too-soon') setError('방금 보냈습니다. 1분 뒤에 다시 시도해 주세요');
+        else if (error.code === 'sms-not-configured') setError('문자 발송이 아직 설정되지 않았습니다. 관리자에게 알려 주세요');
+        else if (error.code === 'sms-failed') setError('문자를 보내지 못했습니다. 잠시 후 다시 시도해 주세요');
+        else if (error.code === 'bad-phone') setError('전화번호를 확인해 주세요');
+        else if (error.status === 0) setError('서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요');
+        else setError('인증코드를 보내지 못했습니다. 잠시 후 다시 시도해 주세요');
+      } finally {
+        busy = false;
+        ui.submit.disabled = false;
+      }
+      return;
+    }
+
+    if (mode === 'verify') {
+      const checkedPassword = validatePassword(ui.password.value);
+      const code = String(ui.code.value || '').replace(/\D/g, '');
+      if (code.length !== 6) {
+        setError('인증코드 6자리를 입력해 주세요');
+        ui.code.focus();
+        return;
+      }
+      if (checkedPassword.error) {
+        setError(checkedPassword.error);
+        ui.password.focus();
+        return;
+      }
+
+      busy = true;
+      ui.submit.disabled = true;
+      setError('');
+      try {
+        const result = await api('/reset/verify', {
+          phone: sentPhone || phoneDigits(ui.phone.value),
+          code,
+          password: checkedPassword.password
+        });
+        storeAccount(result);
+      } catch (error) {
+        if (error.code === 'wrong-code') setError('인증코드가 맞지 않습니다');
+        else if (error.code === 'expired') setError('인증코드가 만료되었습니다. 다시 받아 주세요');
+        else if (error.code === 'too-many') setError('입력 횟수를 넘었습니다. 코드를 다시 받아 주세요');
+        else if (error.code === 'no-code') setError('먼저 인증코드를 받아 주세요');
+        else if (error.code === 'bad-password') setError('비밀번호는 4자 이상이어야 합니다');
+        else if (error.status === 0) setError('서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요');
+        else setError('재설정에 실패했습니다. 잠시 후 다시 시도해 주세요');
+      } finally {
+        busy = false;
+        ui.submit.disabled = false;
+      }
+      return;
+    }
 
     const checkedName = validateName(ui.name.value);
     if (checkedName.error) {
@@ -3999,6 +4225,16 @@
       return;
     }
 
+    let checkedPhone = null;
+    if (config.phone) {
+      checkedPhone = validatePhone(ui.phone.value);
+      if (checkedPhone.error) {
+        setError(checkedPhone.error);
+        ui.phone.focus();
+        return;
+      }
+    }
+
     busy = true;
     ui.submit.disabled = true;
     setError('');
@@ -4007,7 +4243,8 @@
       if (mode === 'signup') {
         const created = await api('/signup', {
           name: checkedName.name,
-          password: checkedPassword.password
+          password: checkedPassword.password,
+          phone: checkedPhone.phone
         });
         storeAccount(created);
         return;
@@ -4042,6 +4279,10 @@
         setError('이미 비밀번호가 설정된 계정입니다');
       } else if (error.code === 'bad-name') {
         setError('사용할 수 없는 이름입니다');
+      } else if (error.code === 'phone-taken') {
+        setError('이미 다른 계정에 등록된 번호입니다');
+      } else if (error.code === 'bad-phone') {
+        setError('전화번호를 확인해 주세요 (010-1234-5678)');
       } else if (error.code === 'bad-password') {
         setError('비밀번호는 4자 이상이어야 합니다');
       } else if (error.status === 0) {
@@ -4055,11 +4296,20 @@
     }
   });
 
-  [ui.name, ui.password].forEach((field) => {
-    field.addEventListener('input', () => { if (ui.error.textContent) setError(''); });
+  [ui.name, ui.phone, ui.password, ui.code].forEach((field) => {
+    field.addEventListener('input', () => {
+      if (ui.error.textContent) setError('');
+    });
   });
 
-  setMode('signup');
+  ui.phone.addEventListener('input', () => {
+    const digits = phoneDigits(ui.phone.value).slice(0, 11);
+    if (digits.length >= 10) ui.phone.value = formatPhone(digits);
+  });
+
+  ui.code.addEventListener('input', () => {
+    ui.code.value = ui.code.value.replace(/\D/g, '').slice(0, 6);
+  });
 
   /* ---------- 접속 상태 ---------- */
   function startLoop() {
@@ -4085,12 +4335,13 @@
       if (data.me) {
         persist({ ...account, name: data.me.name, code: data.me.code });
         paintProfile();
+        paintPhone(data.me.phoneMasked);
       }
       renderFriends();
       if (!ui.panel.hidden) setMessage('');
     } catch (error) {
       if (error.status === 401) {
-        resetAccount('계정 정보가 사라졌습니다. 다시 가입해 주세요');
+        resetAccount('계정 정보가 사라졌습니다. 다시 로그인해 주세요');
         return;
       }
       if (error.status === 0 && !offlineNoted) {
@@ -4188,7 +4439,7 @@
       if (error.code === 'not-found') setMessage('그 코드를 가진 사람이 없습니다', true);
       else if (error.code === 'self') setMessage('내 코드는 추가할 수 없습니다', true);
       else if (error.code === 'bad-code') setMessage('코드 형식이 올바르지 않습니다 (PL-XXXX-XXXX)', true);
-      else if (error.status === 401) resetAccount('계정 정보가 사라졌습니다. 다시 가입해 주세요');
+      else if (error.status === 401) resetAccount('계정 정보가 사라졌습니다. 다시 로그인해 주세요');
       else if (error.status === 0) setMessage('서버에 연결할 수 없습니다', true);
       else setMessage('친구 추가에 실패했습니다', true);
     } finally {
@@ -4202,6 +4453,39 @@
     ui.codeInput.value = body.length > 4
       ? 'PL-' + body.slice(0, 4) + '-' + body.slice(4)
       : raw;
+  });
+
+  /* ---------- 전화번호 등록 ---------- */
+  ui.phoneForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!account || busy) return;
+
+    const checked = validatePhone(ui.phoneInput.value);
+    if (checked.error) {
+      setMessage(checked.error, true);
+      return;
+    }
+
+    busy = true;
+    setMessage('');
+    try {
+      const data = await api('/phone', { token: account.token, phone: checked.phone });
+      paintPhone(data.me && data.me.phoneMasked);
+      ui.phoneInput.value = '';
+      setMessage('전화번호를 저장했습니다');
+    } catch (error) {
+      if (error.code === 'phone-taken') setMessage('이미 다른 계정에 등록된 번호입니다', true);
+      else if (error.status === 401) resetAccount('계정 정보가 사라졌습니다. 다시 로그인해 주세요');
+      else if (error.status === 0) setMessage('서버에 연결할 수 없습니다', true);
+      else setMessage('전화번호를 저장하지 못했습니다', true);
+    } finally {
+      busy = false;
+    }
+  });
+
+  ui.phoneInput.addEventListener('input', () => {
+    const digits = phoneDigits(ui.phoneInput.value).slice(0, 11);
+    if (digits.length >= 10) ui.phoneInput.value = formatPhone(digits);
   });
 
   /* ---------- 코드 복사 ---------- */
@@ -4222,6 +4506,7 @@
   });
 
   /* ---------- 시작 ---------- */
+  setMode('signup');
   if (account && account.token) {
     ui.screen.hidden = true;
     enterGameUi();
