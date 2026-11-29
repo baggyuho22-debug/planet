@@ -1294,9 +1294,322 @@
     outline-offset: 3px;
   }
 </style>
+<style>
+/* ===== 계정 · 친구 (서버 연동) ===== */
+
+#account-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(115% 85% at 50% 42%, #121212 0%, #000 62%);
+}
+
+#account-screen[hidden] { display: none; }
+
+.account-card {
+  width: min(100%, 360px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+
+.account-eyebrow {
+  margin: 0;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: rgba(244, 244, 244, 0.36);
+}
+
+.account-title {
+  margin: 2px 0 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  color: #fff;
+}
+
+.account-desc {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  line-height: 1.75;
+  color: rgba(244, 244, 244, 0.48);
+}
+
+.account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.account-field span {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: rgba(244, 244, 244, 0.42);
+}
+
+.account-field input {
+  padding: 15px 16px;
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(244, 244, 244, 0.3);
+  border-radius: 0;
+  outline: none;
+  touch-action: manipulation;
+}
+
+.account-field input:focus { border-color: #fff; background: rgba(255, 255, 255, 0.1); }
+.account-field input::placeholder { color: rgba(244, 244, 244, 0.24); letter-spacing: 0.18em; }
+
+.account-error {
+  min-height: 1.2em;
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #ff8080;
+}
+
+.account-error.is-ok { color: #7ed957; }
+
+.account-note {
+  margin: 2px 0 0;
+  font-size: 0.58rem;
+  letter-spacing: 0.12em;
+  color: rgba(244, 244, 244, 0.26);
+}
+
+.account-chip {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  transform: translateX(-50%);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  color: rgba(244, 244, 244, 0.5);
+  white-space: nowrap;
+}
+
+.account-chip[hidden] { display: none; }
+.account-chip strong { color: #fff; font-weight: 800; }
+.account-chip code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+  color: rgba(244, 244, 244, 0.38);
+}
+
+/* 친구 패널 */
+.friend-me {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid rgba(244, 244, 244, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.friend-label {
+  margin: 0;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: rgba(244, 244, 244, 0.4);
+}
+
+.friend-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#friend-my-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.05rem;
+  letter-spacing: 0.16em;
+  color: #fff;
+}
+
+.friend-copy {
+  padding: 9px 13px;
+  font: inherit;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #fff;
+  background: transparent;
+  border: 1px solid rgba(244, 244, 244, 0.45);
+  border-radius: 0;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.friend-copy:hover { background: #fff; color: #000; }
+
+.friend-name-row {
+  margin: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  color: rgba(244, 244, 244, 0.42);
+}
+
+.friend-name-row strong { color: #fff; font-weight: 800; }
+
+.friend-form { display: flex; gap: 8px; }
+
+.friend-input {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 14px;
+  font: inherit;
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(244, 244, 244, 0.28);
+  border-radius: 0;
+  outline: none;
+  touch-action: manipulation;
+}
+
+.friend-input:focus { border-color: #fff; }
+.friend-input::placeholder { color: rgba(244, 244, 244, 0.26); font-size: 0.7rem; letter-spacing: 0.1em; }
+
+.friend-add {
+  padding: 13px 18px;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid rgba(244, 244, 244, 0.9);
+  box-shadow: 0 3px 0 rgba(244, 244, 244, 0.9);
+  border-radius: 0;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 160ms ease;
+}
+
+.friend-add:active { transform: translateY(3px); box-shadow: none; }
+
+.friend-msg {
+  min-height: 1.1em;
+  margin: 0;
+  font-size: 0.68rem;
+  color: rgba(244, 244, 244, 0.5);
+}
+
+.friend-msg.is-bad { color: #ff8080; }
+
+.friend-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.friend-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  border: 1px solid rgba(244, 244, 244, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.friend-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(244, 244, 244, 0.24);
+}
+
+.friend-dot.is-on {
+  background: #7ed957;
+  box-shadow: 0 0 8px rgba(126, 217, 87, 0.6);
+}
+
+.friend-nm {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+
+.friend-state {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(244, 244, 244, 0.36);
+}
+
+.friend-row .is-on-text { color: #7ed957; }
+
+.friend-row code {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+  color: rgba(244, 244, 244, 0.3);
+}
+
+.friend-empty {
+  padding: 20px 4px;
+  font-size: 0.7rem;
+  line-height: 1.7;
+  text-align: center;
+  color: rgba(244, 244, 244, 0.34);
+}
+</style>
 </head>
 <body>
+  <section id="account-screen" aria-label="가입" hidden>
+    <form id="account-form" class="account-card" autocomplete="off">
+      <p class="account-eyebrow">GAME</p>
+      <h1 class="account-title">가입하기</h1>
+      <p class="account-desc">
+        이름을 정하면 고유 코드가 만들어집니다.<br />
+        친구는 이 코드로 추가할 수 있어요.
+      </p>
+
+      <label class="account-field">
+        <span>이름</span>
+        <input id="account-name" type="text" maxlength="10" placeholder="2~10자"
+               autocomplete="off" spellcheck="false" autocapitalize="off" />
+      </label>
+
+      <p id="account-error" class="account-error" role="alert"></p>
+
+      <button id="account-submit" class="start-btn" type="submit">시작하기</button>
+      <p class="account-note">중복된 이름은 사용할 수 없습니다 · 한글·영문·숫자</p>
+    </form>
+  </section>
+
   <section id="start-screen" aria-label="시작 화면">
+    <div id="account-chip" class="account-chip" hidden>
+      <strong id="account-chip-name">-</strong>
+      <code id="account-chip-code">PL-0000-0000</code>
+    </div>
+
     <div id="stage">
       <svg class="globe" viewBox="0 0 200 200" role="img" aria-label="지구">
         <defs>
@@ -1560,6 +1873,7 @@
         <div class="room-actions">
           <button id="room-create-btn" class="room-btn" type="button">방 만들기</button>
           <button id="room-join-btn" class="room-btn" type="button">방 참여</button>
+          <button id="friend-btn-start" class="room-btn" type="button">친구</button>
         </div>
       </div>
 
@@ -1878,6 +2192,7 @@
       <button id="skin-btn" class="hud-btn" type="button">스킨</button>
       <button id="shop-btn" class="hud-btn" type="button">상점</button>
       <button id="inv-btn" class="hud-btn" type="button">인벤토리</button>
+      <button id="friend-btn" class="hud-btn" type="button">친구</button>
       <button id="sound-btn" class="hud-btn" type="button">소리 켜짐</button>
       <button id="trade-btn" class="hud-btn" type="button" hidden>거래</button>
     </div>
@@ -3449,6 +3764,382 @@
     updateSoundButton();
     setInterval(updateBuffUI, 500);
 
+  </script>
+    <section id="friend-panel" class="panel" hidden aria-label="친구">
+      <div class="panel-head">
+        <h2>친구</h2>
+        <button id="friend-close" class="panel-close" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="friend-me">
+        <p class="friend-label">내 코드</p>
+        <div class="friend-code-row">
+          <code id="friend-my-code">PL-0000-0000</code>
+          <button id="friend-copy" class="friend-copy" type="button">복사</button>
+        </div>
+        <p class="friend-name-row">이름 <strong id="friend-my-name">-</strong></p>
+      </div>
+
+      <form id="friend-form" class="friend-form" autocomplete="off">
+        <input id="friend-code-input" class="friend-input" type="text" maxlength="12"
+               placeholder="친구 코드 (PL-XXXX-XXXX)" autocomplete="off" spellcheck="false"
+               autocapitalize="characters" />
+        <button class="friend-add" type="submit">추가</button>
+      </form>
+
+      <p id="friend-msg" class="friend-msg" role="status"></p>
+
+      <ul id="friend-list" class="friend-list"></ul>
+    </section>
+
+  <script>
+/* ===== 계정 · 친구 (서버 연동) ===== */
+(() => {
+  const STORE_KEY = 'planet-account-v1';
+  const REFRESH_MS = 15000;   /* 접속 하트비트 간격 */
+  const NAME_RE = /^[\p{L}\p{N}_ ]+$/u;
+
+  /* 배포된 사이트 안에서 열면 같은 주소의 API를, 파일로 열면 배포된 서버를 쓴다. */
+  const OWN_HOSTS = ['planet-yfzipx.freebuff.site', 'planet-yfzipx-preview.freebuff.site'];
+  const API_BASE = (OWN_HOSTS.includes(location.hostname) ? '' : 'https://planet-yfzipx.freebuff.site') + '/api';
+
+  const ui = {
+    screen: document.getElementById('account-screen'),
+    form: document.getElementById('account-form'),
+    name: document.getElementById('account-name'),
+    error: document.getElementById('account-error'),
+    submit: document.getElementById('account-submit'),
+    chip: document.getElementById('account-chip'),
+    chipName: document.getElementById('account-chip-name'),
+    chipCode: document.getElementById('account-chip-code'),
+    btn: document.getElementById('friend-btn'),
+    startBtn: document.getElementById('friend-btn-start'),
+    panel: document.getElementById('friend-panel'),
+    close: document.getElementById('friend-close'),
+    myCode: document.getElementById('friend-my-code'),
+    myName: document.getElementById('friend-my-name'),
+    copy: document.getElementById('friend-copy'),
+    addForm: document.getElementById('friend-form'),
+    codeInput: document.getElementById('friend-code-input'),
+    msg: document.getElementById('friend-msg'),
+    list: document.getElementById('friend-list')
+  };
+
+  let account = load();
+  let friends = [];
+  let timer = null;
+  let busy = false;
+  let offlineNoted = false;
+
+  /* ---------- 저장 ---------- */
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function persist(next) {
+    account = next;
+    try {
+      if (next) localStorage.setItem(STORE_KEY, JSON.stringify(next));
+      else localStorage.removeItem(STORE_KEY);
+    } catch (error) {
+      /* 저장이 막힌 환경(시크릿 모드)에서는 세션 동안만 유지 */
+    }
+  }
+
+  /* ---------- 서버 호출 ---------- */
+  async function api(path, body) {
+    const options = body === undefined
+      ? { method: 'GET' }
+      : {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body)
+      };
+
+    let response;
+    try {
+      response = await fetch(API_BASE + path, options);
+    } catch (error) {
+      const offline = new Error('offline');
+      offline.status = 0;
+      throw offline;
+    }
+
+    let data = {};
+    try {
+      data = await response.json();
+    } catch (error) {
+      data = {};
+    }
+
+    if (!response.ok) {
+      const failed = new Error(data.error || 'http-' + response.status);
+      failed.status = response.status;
+      failed.code = data.error || '';
+      throw failed;
+    }
+    return data;
+  }
+
+  /* ---------- 화면 ---------- */
+  function setError(text, ok) {
+    ui.error.textContent = text || '';
+    ui.error.classList.toggle('is-ok', Boolean(ok));
+  }
+
+  function validateName(raw) {
+    const name = String(raw || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    if (name.length < 2) return { error: '이름은 2자 이상이어야 합니다' };
+    if (name.length > 10) return { error: '이름은 10자까지 가능합니다' };
+    if (!NAME_RE.test(name)) return { error: '한글·영문·숫자만 사용할 수 있습니다' };
+    return { name };
+  }
+
+  function paintProfile() {
+    if (!account) return;
+    ui.chipName.textContent = account.name;
+    ui.chipCode.textContent = account.code;
+    ui.myName.textContent = account.name;
+    ui.myCode.textContent = account.code;
+    ui.chip.hidden = false;
+  }
+
+  function enterGameUi() {
+    ui.screen.hidden = true;
+    paintProfile();
+    refreshPresence();
+    startLoop();
+  }
+
+  function resetAccount(message) {
+    persist(null);
+    stopLoop();
+    ui.chip.hidden = true;
+    ui.panel.hidden = true;
+    ui.screen.hidden = false;
+    ui.name.value = '';
+    setError(message || '');
+    setTimeout(() => ui.name.focus(), 220);
+  }
+
+  /* ---------- 가입 ---------- */
+  ui.form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (busy) return;
+
+    const check = validateName(ui.name.value);
+    if (check.error) {
+      setError(check.error);
+      ui.name.focus();
+      return;
+    }
+
+    busy = true;
+    ui.submit.disabled = true;
+    setError('');
+
+    try {
+      const created = await api('/signup', { name: check.name });
+      persist({
+        id: created.id,
+        name: created.name,
+        code: created.code,
+        token: created.token
+      });
+      enterGameUi();
+    } catch (error) {
+      if (error.code === 'name-taken') {
+        setError('이미 사용 중인 이름입니다. 다른 이름을 정해 주세요');
+        ui.name.select();
+      } else if (error.code === 'bad-name') {
+        setError('사용할 수 없는 이름입니다');
+      } else if (error.status === 0) {
+        setError('서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요');
+      } else {
+        setError('가입에 실패했습니다. 잠시 후 다시 시도해 주세요');
+      }
+    } finally {
+      busy = false;
+      ui.submit.disabled = false;
+    }
+  });
+
+  ui.name.addEventListener('input', () => { if (ui.error.textContent) setError(''); });
+
+  /* ---------- 접속 상태 ---------- */
+  function startLoop() {
+    stopLoop();
+    timer = setInterval(() => {
+      if (document.hidden) return;
+      refreshPresence();
+    }, REFRESH_MS);
+  }
+
+  function stopLoop() {
+    if (timer) clearInterval(timer);
+    timer = null;
+  }
+
+  async function refreshPresence() {
+    if (!account || !account.token) return;
+
+    try {
+      const data = await api('/presence', { token: account.token });
+      offlineNoted = false;
+      friends = data.friends || [];
+      if (data.me) {
+        persist({ ...account, name: data.me.name, code: data.me.code });
+        paintProfile();
+      }
+      renderFriends();
+      if (!ui.panel.hidden) setMessage('');
+    } catch (error) {
+      if (error.status === 401) {
+        resetAccount('계정 정보가 사라졌습니다. 다시 가입해 주세요');
+        return;
+      }
+      if (error.status === 0 && !offlineNoted) {
+        offlineNoted = true;
+        setMessage('서버에 연결할 수 없어요', true);
+      }
+    }
+  }
+
+  /* ---------- 친구 목록 ---------- */
+  function setMessage(text, bad) {
+    ui.msg.textContent = text || '';
+    ui.msg.classList.toggle('is-bad', Boolean(bad));
+  }
+
+  function renderFriends() {
+    if (!friends.length) {
+      const empty = document.createElement('li');
+      empty.className = 'friend-empty';
+      empty.textContent = '아직 친구가 없습니다.\n상대의 코드를 입력하면 서로 친구가 됩니다.';
+      empty.style.whiteSpace = 'pre-line';
+      ui.list.replaceChildren(empty);
+      return;
+    }
+
+    const nodes = friends.map((friend) => {
+      const row = document.createElement('li');
+      row.className = 'friend-row';
+
+      const dot = document.createElement('span');
+      dot.className = 'friend-dot' + (friend.online ? ' is-on' : '');
+      dot.setAttribute('aria-hidden', 'true');
+
+      const name = document.createElement('span');
+      name.className = 'friend-nm';
+      name.textContent = friend.name;
+
+      const state = document.createElement('span');
+      state.className = 'friend-state' + (friend.online ? ' is-on-text' : '');
+      state.textContent = friend.online ? '온라인' : '오프라인';
+
+      const code = document.createElement('code');
+      code.textContent = friend.code;
+
+      row.append(dot, name, state, code);
+      return row;
+    });
+
+    ui.list.replaceChildren(...nodes);
+  }
+
+  function openFriendPanel() {
+    document.querySelectorAll('.panel').forEach((panel) => {
+      if (panel !== ui.panel) panel.hidden = true;
+    });
+    ui.panel.hidden = false;
+    renderFriends();
+    refreshPresence();
+  }
+
+  ui.btn.addEventListener('click', openFriendPanel);
+  if (ui.startBtn) ui.startBtn.addEventListener('click', openFriendPanel);
+  ui.close.addEventListener('click', () => { ui.panel.hidden = true; ui.btn.focus(); });
+
+  document.addEventListener('click', (event) => {
+    const hud = event.target.closest('.hud-btn');
+    if (hud && hud.id !== 'friend-btn') ui.panel.hidden = true;
+  });
+
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !ui.panel.hidden) ui.panel.hidden = true;
+  });
+
+  /* ---------- 친구 추가 ---------- */
+  ui.addForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (busy || !account) return;
+
+    const code = ui.codeInput.value.trim();
+    if (!code) {
+      setMessage('친구 코드를 입력해 주세요', true);
+      return;
+    }
+
+    busy = true;
+    setMessage('');
+
+    try {
+      const data = await api('/friends/add', { token: account.token, code });
+      friends = data.friends || [];
+      renderFriends();
+      ui.codeInput.value = '';
+      setMessage('친구가 추가되었습니다');
+    } catch (error) {
+      if (error.code === 'not-found') setMessage('그 코드를 가진 사람이 없습니다', true);
+      else if (error.code === 'self') setMessage('내 코드는 추가할 수 없습니다', true);
+      else if (error.code === 'bad-code') setMessage('코드 형식이 올바르지 않습니다 (PL-XXXX-XXXX)', true);
+      else if (error.status === 401) resetAccount('계정 정보가 사라졌습니다. 다시 가입해 주세요');
+      else if (error.status === 0) setMessage('서버에 연결할 수 없습니다', true);
+      else setMessage('친구 추가에 실패했습니다', true);
+    } finally {
+      busy = false;
+    }
+  });
+
+  ui.codeInput.addEventListener('input', () => {
+    const raw = ui.codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+    const body = raw.startsWith('PL') ? raw.slice(2) : raw;
+    ui.codeInput.value = body.length > 4
+      ? 'PL-' + body.slice(0, 4) + '-' + body.slice(4)
+      : raw;
+  });
+
+  /* ---------- 코드 복사 ---------- */
+  ui.copy.addEventListener('click', async () => {
+    if (!account) return;
+    try {
+      await navigator.clipboard.writeText(account.code);
+      ui.copy.textContent = '복사됨';
+    } catch (error) {
+      ui.copy.textContent = '복사 실패';
+    }
+    setTimeout(() => { ui.copy.textContent = '복사'; }, 1400);
+  });
+
+  /* 화면으로 돌아오면 바로 상태를 갱신한다 */
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshPresence();
+  });
+
+  /* ---------- 시작 ---------- */
+  if (account && account.token) {
+    ui.screen.hidden = true;
+    enterGameUi();
+  } else {
+    ui.screen.hidden = false;
+    setTimeout(() => ui.name.focus(), 240);
+  }
+})();
   </script>
 </body>
 </html>
