@@ -4839,7 +4839,7 @@
         return;
       }
       if (error.status === 403 && error.code === 'banned') {
-        showBan(error.data && error.data.until);
+        showBan(error.data && error.data.until, error.data && error.data.banLevel);
         return;
       }
       if (error.status === 0 && !offlineNoted) {
@@ -4974,7 +4974,7 @@
       if (error.status === 401) {
         resetAccount('계정 정보가 사라졌습니다. 다시 로그인해 주세요');
       } else if (error.status === 403 && error.code === 'banned') {
-        showBan(error.data && error.data.until);
+        showBan(error.data && error.data.until, error.data && error.data.banLevel);
       } else if (error.code === 'not-friend') {
         closeChat();
         setMessage('친구만 채팅할 수 있습니다', true);
@@ -5165,7 +5165,7 @@
   });
 
   /* ---------- 자동 터치 감지 · 경고 · 정지 ---------- */
-  const GUARD_ON = false;        /* 자동 터치 감지는 보류 중 (기능을 켜려면 true) */
+  const GUARD_ON = true;         /* 자동 터치 감지 켜짐 */
   const TAP_REPORT_MS = 1000;    /* 이 간격으로 터치 시각을 서버에 모아 보낸다 */
   const FREEZE_SECONDS = 10;     /* 경고 1번당 앱이 멈추는 시간 */
   const WARNING_LIMIT = 3;       /* 3번이면 계정 정지 */
@@ -5200,7 +5200,7 @@
   function noteGuardResult(data) {
     if (!data) return;
     if (data.deleted) { showDeleted(); return; }
-    if (data.banUntil) { showBan(data.banUntil); return; }
+    if (data.banUntil) { showBan(data.banUntil, data.banLevel); return; }
     if (data.warning) showWarning(data.warnings);
   }
 
@@ -5214,7 +5214,9 @@
     try {
       noteGuardResult(await api('/guard/clicks', { token: account.token, taps }));
     } catch (error) {
-      if (error.status === 403 && error.code === 'banned') showBan(error.data && error.data.until);
+      if (error.status === 403 && error.code === 'banned') {
+        showBan(error.data && error.data.until, error.data && error.data.banLevel);
+      }
     }
   }
 
@@ -5258,10 +5260,15 @@
     if (!bannedUntil && ui.guard) ui.guard.hidden = true;
   }
 
-  function banDaysLabel(until) {
+  /* 서버가 알려 준 단계(1일 → 3일 → 7일)로 정지 기간을 표시한다 */
+  function banDaysLabel(level, until) {
+    if (level === 1) return '1일';
+    if (level === 2) return '3일';
+    if (level === 3) return '7일';
+
     const left = Math.max(0, until - Date.now());
-    if (left > 2 * 86400000) return '7일';
-    if (left > 86400000) return '3일';
+    if (left > 6 * 86400000) return '7일';
+    if (left > 2 * 86400000) return '3일';
     return '1일';
   }
 
@@ -5290,7 +5297,7 @@
       String(secs).padStart(2, '0');
   }
 
-  function showBan(until) {
+  function showBan(until, level) {
     if (!ui.guard) return;
 
     bannedUntil = Number(until || 0) || (Date.now() + 86400000);
@@ -5305,7 +5312,7 @@
     ui.guardText.textContent =
       '너무 빠른 자동 터치가 ' + WARNING_LIMIT + '번 확인되어 정지되었습니다.\n' +
       '남은 시간이 지나면 다시 이용할 수 있습니다.';
-    ui.guardNote.textContent = '정지 기간 ' + banDaysLabel(bannedUntil) +
+    ui.guardNote.textContent = '정지 기간 ' + banDaysLabel(Number(level || 0), bannedUntil) +
       ' · 다음 정지는 더 길어집니다';
     ui.guardCount.hidden = false;
 
