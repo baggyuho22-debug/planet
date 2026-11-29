@@ -1,0 +1,3641 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<title>PLANET</title>
+<style>
+:root {
+  --bg: #000000;
+  --fg: #f4f4f4;
+  --dim: rgba(244, 244, 244, 0.45);
+  --line: rgba(244, 244, 244, 0.18);
+  --earth: min(54vmin, 320px);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Helvetica Neue", Arial, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* 첫 화면: 검은 배경 위의 스타트 화면 */
+#start-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(120% 90% at 50% 45%, #0a0a0a 0%, #000 60%);
+  transition: opacity 520ms ease, visibility 520ms;
+  z-index: 2;
+}
+
+#start-screen.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* 별이 흩뿌려진 밤하늘 */
+#start-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.8;
+  background-image:
+    radial-gradient(1.2px 1.2px at 24px 36px, rgba(255, 255, 255, 0.5), transparent 60%),
+    radial-gradient(1px 1px at 104px 88px, rgba(255, 255, 255, 0.3), transparent 60%),
+    radial-gradient(1.5px 1.5px at 168px 26px, rgba(255, 255, 255, 0.36), transparent 60%),
+    radial-gradient(1px 1px at 62px 158px, rgba(255, 255, 255, 0.24), transparent 60%),
+    radial-gradient(1.1px 1.1px at 196px 132px, rgba(255, 255, 255, 0.28), transparent 60%);
+  background-size: 232px 188px, 268px 224px, 316px 262px, 244px 208px, 288px 246px;
+}
+
+/* 지구가 화면 정중앙에 오도록, 이 박스만 정확히 지구 크기로 잡는다 */
+#stage {
+  position: relative;
+  width: var(--earth);
+  height: var(--earth);
+  animation: rise 1000ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.globe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.globe .halo-outer {
+  fill: url(#haloOuter);
+  animation: breathe 9s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+
+.globe .halo-inner {
+  fill: url(#haloInner);
+  animation: breathe 7s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50%      { opacity: 1;    transform: scale(1.04); }
+}
+
+/* 지구 위: 타이틀 */
+.title-block {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: clamp(22px, 5vh, 46px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.mark {
+  margin: 0 0 0 0.22em; /* letter-spacing 보정 */
+  font-size: clamp(1.9rem, 7vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-shadow: 0 0 34px rgba(255, 255, 255, 0.16);
+}
+
+.rule {
+  width: clamp(120px, 30vw, 220px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line), transparent);
+}
+
+/* 지구 아래: 태그라인 + 시작 버튼 */
+.action-block {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: clamp(22px, 4.5vh, 46px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.tagline {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.42em;
+  color: var(--dim);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.start-btn {
+  padding: 15px 40px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em; /* letter-spacing으로 밀린 오른쪽 여백 보정 */
+  white-space: nowrap;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid rgba(244, 244, 244, 0.35);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 120ms ease;
+}
+
+.start-btn:hover,
+.start-btn:focus-visible {
+  background: var(--fg);
+  color: #000;
+  border-color: var(--fg);
+  outline: none;
+}
+
+.start-btn:active { transform: scale(0.98); }
+
+.hint {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.66rem;
+  letter-spacing: 0.24em;
+  color: rgba(244, 244, 244, 0.28);
+  white-space: nowrap;
+}
+
+/* 함께 플레이 (공유 방) */
+.room-block {
+  position: absolute;
+  top: clamp(16px, 3vh, 26px);
+  right: clamp(16px, 4vw, 26px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.room-btn,
+.room-join-btn {
+  padding: 9px 16px;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid rgba(244, 244, 244, 0.22);
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.room-btn:hover,
+.room-btn:focus-visible,
+.room-join-btn:hover,
+.room-join-btn:focus-visible {
+  color: var(--fg);
+  border-color: rgba(244, 244, 244, 0.6);
+  outline: none;
+}
+
+.room-btn:disabled { opacity: 0.4; cursor: default; }
+
+.room-input {
+  width: 76px;
+  padding: 8px 6px;
+  font: inherit;
+  font-size: 0.66rem;
+  letter-spacing: 0.22em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(244, 244, 244, 0.22);
+  border-radius: 2px;
+}
+
+.room-input::placeholder { color: rgba(244, 244, 244, 0.28); letter-spacing: 0.1em; }
+
+.room-chip {
+  position: absolute;
+  top: clamp(16px, 3vh, 26px);
+  left: clamp(16px, 4vw, 26px);
+  z-index: 6;
+  padding: 8px 12px;
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(244, 244, 244, 0.3);
+  border-radius: 10px;
+}
+
+/* 게임 화면 (스타트 이후) */
+#game-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  opacity: 0;
+  transition: opacity 520ms 120ms ease;
+  z-index: 1;
+  pointer-events: none;
+}
+
+#game-screen.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.play-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+/* 툰 스타일 지구 (누를 수 있는 버튼) */
+.earth-btn {
+  width: min(46vmin, 250px);
+  height: min(46vmin, 250px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease;
+}
+
+.earth-btn:hover { transform: scale(1.03); }
+.earth-btn:active { transform: scale(0.94); }
+
+.earth-btn:focus-visible {
+  outline: 2px dashed rgba(244, 244, 244, 0.45);
+  outline-offset: 10px;
+}
+
+.toon-earth {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 행성 + 주변을 도는 소행성 */
+.planet-stage {
+  position: relative;
+  display: block;
+  margin-bottom: 20px;
+}
+
+.asteroid-field {
+  position: absolute;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.asteroid-orbit {
+  position: absolute;
+  inset: 0;
+  animation: orbit var(--dur, 18s) linear infinite;
+  animation-delay: var(--delay, 0s);
+  animation-direction: var(--dir, normal);
+}
+
+.asteroid {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - var(--r, 52%));
+  width: var(--size, 20px);
+  height: var(--size, 20px);
+  margin-left: calc(var(--size, 20px) / -2);
+  margin-top: calc(var(--size, 20px) / -2);
+}
+
+.asteroid svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+@keyframes orbit {
+  to { transform: rotate(360deg); }
+}
+
+/* 장착 소행성 슬롯 3칸 (빈 칸은 점선) */
+.equip-slots {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.equip-slot {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed rgba(244, 244, 244, 0.22);
+  border-radius: 9px;
+}
+
+.equip-slot.is-filled {
+  border: 2px solid rgba(244, 244, 244, 0.35);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 3px;
+}
+
+.equip-slot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* 숫자판 */
+.scoreboard {
+  min-width: 134px;
+  padding: 8px 26px 10px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 3px solid rgba(244, 244, 244, 0.9);
+  border-radius: 14px;
+  box-shadow: 0 5px 0 rgba(244, 244, 244, 0.9);
+}
+
+.scoreboard .score {
+  display: inline-block;
+  font-size: clamp(1.7rem, 6vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreboard.is-bump .score { animation: bump 180ms ease; }
+
+@keyframes bump {
+  50% { transform: scale(1.25); }
+}
+
+.play-hint {
+  margin: 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  color: rgba(244, 244, 244, 0.32);
+}
+
+.back-btn {
+  position: absolute;
+  bottom: clamp(20px, 4vh, 34px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 24px;
+  font: inherit;
+  font-size: 0.66rem;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  white-space: nowrap;
+  color: rgba(244, 244, 244, 0.55);
+  background: transparent;
+  border: 1px solid rgba(244, 244, 244, 0.16);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.back-btn:hover,
+.back-btn:focus-visible {
+  color: var(--fg);
+  border-color: rgba(244, 244, 244, 0.5);
+  outline: none;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition-duration: 1ms !important; }
+  .cutscene-streak { display: none; }
+  .cutscene.is-reveal .cutscene-reveal { opacity: 1; transform: none; }
+}
+/* ---------- 스킨 버튼 / 패널 / 획득 토스트 ---------- */
+.earth-btn,
+.toon-earth,
+.card svg { overflow: visible; }
+
+/* 우측 상단 버튼 묶음 (스킨 → 상점 순서) */
+.top-buttons {
+  position: absolute;
+  top: clamp(16px, 3vh, 26px);
+  right: clamp(16px, 4vw, 26px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hud-btn {
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 3px solid rgba(244, 244, 244, 0.9);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(244, 244, 244, 0.9);
+  cursor: pointer;
+  transition: transform 120ms ease, background 160ms ease;
+}
+
+.hud-btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+.hud-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(244, 244, 244, 0.9);
+}
+
+/* 공통 패널 (스킨 · 상점 · 인벤토리) */
+.panel[hidden] { display: none; }
+
+.panel {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(18px, 4vh, 32px);
+  background: #000;
+  overflow-y: auto;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+}
+
+.panel-close {
+  width: 38px;
+  height: 38px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid rgba(244, 244, 244, 0.5);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.panel-close:hover { border-color: #fff; }
+
+.shop-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 3px solid rgba(244, 244, 244, 0.28);
+  border-radius: 16px;
+}
+
+.shop-item svg {
+  width: 62px;
+  height: 62px;
+  flex: 0 0 auto;
+}
+
+.shop-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-name {
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.shop-desc {
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: rgba(244, 244, 244, 0.55);
+}
+
+.shop-price {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffd479;
+}
+
+.shop-odds {
+  font-size: 0.58rem;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: rgba(244, 244, 244, 0.38);
+}
+
+/* 인벤토리 */
+.inv-note {
+  margin: 0;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: rgba(244, 244, 244, 0.45);
+}
+
+.inv-empty {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  color: rgba(244, 244, 244, 0.4);
+}
+
+.buy-btn {
+  padding: 10px 16px;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  color: #000;
+  background: #7ed957;
+  border: 3px solid #0e2233;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.buy-btn:disabled {
+  color: rgba(244, 244, 244, 0.4);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(244, 244, 244, 0.2);
+  cursor: default;
+}
+
+/* 포션 지속시간 표시 */
+.buff-chip {
+  position: absolute;
+  right: clamp(16px, 4vw, 26px);
+  bottom: calc(clamp(16px, 4vw, 26px) + 52px);
+  z-index: 5;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #000;
+  background: #7ed957;
+  border-radius: 999px;
+}
+
+.buff-chip.is-on { display: flex; }
+
+/* ---------- 소행성 뽑기 컷씬 ---------- */
+.cutscene[hidden] { display: none; }
+
+.cutscene {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* 흰 섬광 */
+.cutscene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cutscene.is-reveal::after { animation: flash 420ms ease-out; }
+
+@keyframes flash {
+  0% { opacity: 0.5; }
+  100% { opacity: 0; }
+}
+
+/* 화면을 가로지르는 유성 */
+.cutscene-streak {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  background: #fff3d6;
+  box-shadow: 0 0 18px 6px rgba(255, 196, 120, 0.65);
+  opacity: 0;
+}
+
+.cutscene-streak::after {
+  content: "";
+  position: absolute;
+  right: 60%;
+  top: 50%;
+  width: 190px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 999px;
+  background: linear-gradient(270deg, rgba(255, 210, 140, 0.95), rgba(255, 210, 140, 0));
+}
+
+.cutscene.is-playing .cutscene-streak {
+  animation: streakFly 780ms cubic-bezier(0.25, 0.6, 0.3, 1) forwards;
+}
+
+@keyframes streakFly {
+  0% { transform: translate(-52vw, 52vh) rotate(-32deg); opacity: 0; }
+  14% { opacity: 1; }
+  74% { transform: translate(-2vw, 2vh) rotate(-32deg); opacity: 1; }
+  100% { transform: translate(8vw, -8vh) rotate(-32deg) scale(0.4); opacity: 0; }
+}
+
+.cutscene-reveal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transform: scale(0.85);
+}
+
+.cutscene.is-reveal .cutscene-reveal {
+  animation: revealPop 540ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes revealPop {
+  0% { opacity: 0; transform: scale(0.4) rotate(-12deg); }
+  65% { opacity: 1; transform: scale(1.08) rotate(3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.cutscene-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.cutscene-icon {
+  position: relative;
+  width: 132px;
+  height: 132px;
+}
+
+.cutscene-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.cutscene-rank {
+  position: relative;
+  margin: 10px 0 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+
+.cutscene-name {
+  position: relative;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.cutscene-hint {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 0.64rem;
+  letter-spacing: 0.2em;
+  color: rgba(244, 244, 244, 0.35);
+}
+
+/* 카드 그리드 (스킨 · 인벤토리 공통) */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px 8px;
+  font: inherit;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.05);
+  border: 3px solid rgba(244, 244, 244, 0.28);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+
+.card svg {
+  width: 54px;
+  height: 54px;
+}
+
+.card-title {
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  color: rgba(244, 244, 244, 0.75);
+}
+
+.card-meta {
+  min-height: 1.5em;
+  font-size: 0.58rem;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: rgba(244, 244, 244, 0.45);
+}
+
+.card:hover:not(.is-locked) {
+  border-color: rgba(244, 244, 244, 0.8);
+  transform: translateY(-2px);
+}
+
+.card.is-equipped {
+  border-color: #7ed957;
+  box-shadow: 0 0 0 2px rgba(126, 217, 87, 0.25) inset;
+}
+
+.card.is-locked {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.card.is-locked svg { filter: grayscale(1); }
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  z-index: 8;
+  transform: translate(-50%, 14px);
+  padding: 10px 20px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #000;
+  background: #fff;
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity 200ms ease, transform 200ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.toast.is-show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 운석 화폐 (우측 하단) */
+.meteor-hud {
+  position: absolute;
+  right: clamp(16px, 4vw, 26px);
+  bottom: clamp(16px, 4vw, 26px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 3px solid rgba(244, 244, 244, 0.9);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(244, 244, 244, 0.9);
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.meteor-hud svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.meteor-hud .unit {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(244, 244, 244, 0.6);
+}
+/* 오프라인 단일 파일: 서버가 필요한 '함께 플레이'는 숨김 */
+.room-block { display: none !important; }
+#room-chip { display: none !important; }
+/* ---------- 행성 획득 이펙트 (행성 테마별) ---------- */
+.burst {
+  position: absolute;
+  inset: -42%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.burst-flash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 86%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c1) 0%, transparent 62%);
+  transform: translate(-50%, -50%) scale(.35);
+  opacity: 0;
+  animation: burst-flash 720ms ease-out forwards;
+}
+
+.burst-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 66%;
+  aspect-ratio: 1;
+  margin: -33% 0 0 -33%;
+  border: 2px solid var(--c2);
+  border-radius: 50%;
+  opacity: 0;
+  animation: burst-ring 960ms ease-out var(--d, 0ms) forwards;
+}
+
+.burst-bit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--s, 6px);
+  height: var(--s, 6px);
+  margin: calc(var(--s, 6px) / -2) 0 0 calc(var(--s, 6px) / -2);
+  background: var(--c, #fff);
+  border-radius: 50%;
+  box-shadow: 0 0 10px var(--c, #fff);
+  opacity: 0;
+  animation: burst-fly var(--dur, 900ms) cubic-bezier(.16, .72, .3, 1) var(--d, 0ms) forwards;
+}
+
+.burst-bit.is-shard {
+  border-radius: 2px;
+  box-shadow: 0 0 8px var(--c, #fff);
+}
+
+.burst-bit.is-mist {
+  border-radius: 50%;
+  filter: blur(3px);
+  box-shadow: none;
+}
+
+.burst-bit.is-streak {
+  width: calc(var(--s, 6px) * 2.6);
+  height: 2px;
+  border-radius: 2px;
+}
+
+@keyframes burst-flash {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+  28%  { opacity: .9; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); }
+}
+
+@keyframes burst-ring {
+  0%   { opacity: 0; transform: scale(.2); }
+  22%  { opacity: .85; }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+
+@keyframes burst-fly {
+  0%   { opacity: 0; transform: translate(0, 0) scale(.5) rotate(0deg); }
+  16%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--tx, 0), var(--ty, 0)) scale(.15) rotate(var(--rot, 0deg)); }
+}
+
+/* ---------- 왼쪽 구석 초기화 버튼 ---------- */
+.reset-btn {
+  position: absolute;
+  left: clamp(16px, 4vw, 26px);
+  bottom: clamp(20px, 4vh, 34px);
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  white-space: nowrap;
+  color: rgba(255, 150, 150, 0.72);
+  background: rgba(255, 90, 90, 0.06);
+  border: 1px solid rgba(255, 120, 120, 0.28);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.reset-btn:hover,
+.reset-btn:focus-visible {
+  color: rgba(255, 198, 198, 0.95);
+  background: rgba(255, 90, 90, 0.14);
+  border-color: rgba(255, 140, 140, 0.55);
+  outline: none;
+}
+
+.reset-btn:active {
+  transform: translateY(1px);
+}
+
+/* ---------- 코인 화폐 (좌측 하단, 초기화 버튼 위) ---------- */
+.coin-hud {
+  position: absolute;
+  left: clamp(16px, 4vw, 26px);
+  bottom: clamp(64px, 9vh, 84px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 3px solid rgba(255, 207, 77, 0.9);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(255, 207, 77, 0.6);
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.coin-hud svg { width: 22px; height: 22px; display: block; }
+
+.coin-hud .unit {
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  color: rgba(255, 207, 77, 0.85);
+}
+
+/* ---------- 행성 시장 ---------- */
+.market-note {
+  margin: 0;
+  font-size: 0.62rem;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  color: rgba(244, 244, 244, 0.45);
+}
+
+.market-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.market-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 3px solid rgba(244, 244, 244, 0.24);
+  border-radius: 14px;
+}
+
+.market-row svg {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+}
+
+.market-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.market-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.market-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.market-price {
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.market-change {
+  font-size: 0.58rem;
+  color: rgba(244, 244, 244, 0.5);
+}
+
+.market-change.up { color: #7ed957; }
+.market-change.down { color: #ff8080; }
+
+.market-own {
+  font-size: 0.56rem;
+  letter-spacing: 0.06em;
+  color: rgba(244, 244, 244, 0.45);
+}
+
+.market-actions {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.market-btn {
+  padding: 9px 11px;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(244, 244, 244, 0.6);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 140ms ease, transform 120ms ease;
+}
+
+.market-btn.is-buy { border-color: rgba(126, 217, 87, 0.75); }
+.market-btn.is-sell { border-color: rgba(255, 207, 77, 0.75); }
+.market-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.market-btn:active:not(:disabled) { transform: translateY(1px); }
+.market-btn:disabled { opacity: 0.3; cursor: default; }
+
+/* ---------- 시장 조정: 좌상단 코인 · 수량 입력 ---------- */
+.coin-hud {
+  left: clamp(16px, 4vw, 26px);
+  top: clamp(16px, 3vh, 26px);
+  bottom: auto;
+}
+
+.room-chip {
+  top: clamp(72px, 11vh, 88px);
+}
+
+.market-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.market-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.market-trade {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+  gap: 6px;
+}
+
+.market-qty {
+  width: 58px;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(244, 244, 244, 0.4);
+  border-radius: 10px;
+}
+
+.market-qty:focus {
+  border-color: rgba(244, 244, 244, 0.85);
+  outline: none;
+}
+
+.market-qty::-webkit-outer-spin-button,
+.market-qty::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.market-total {
+  margin-left: auto;
+  font-size: 0.58rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(244, 244, 244, 0.5);
+}
+
+/* ---------- 시세 그래프 ---------- */
+.market-top { cursor: pointer; }
+
+.market-top::after {
+  content: '▾';
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  line-height: 1;
+  color: rgba(244, 244, 244, 0.45);
+}
+
+.market-top.is-open::after {
+  content: '▴';
+  color: rgba(244, 244, 244, 0.85);
+}
+
+.market-chart {
+  padding: 8px 2px 2px;
+}
+
+.market-row .market-chart {
+  display: block;
+  width: 100%;
+  max-height: 0;
+  padding: 0 2px;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 260ms ease, opacity 160ms ease,
+    margin-top 260ms ease, padding 260ms ease;
+}
+
+.market-row .market-chart.is-open {
+  max-height: 220px;
+  margin-top: 8px;
+  padding: 8px 2px 2px;
+  opacity: 1;
+}
+
+.market-row .market-chart-svg {
+  display: block;
+  width: 100%;
+  height: 88px;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.market-chart-info {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(244, 244, 244, 0.45);
+}
+
+
+/* ===== AVOCADO THEME ===== */
+:root {
+  --av-green: #2ecc5b;
+  --av-card: #0e0e0e;
+  --av-dim: rgba(255, 255, 255, 0.4);
+}
+
+/* 배경은 완전한 검정으로 */
+#start-screen { background: #000; }
+#start-screen::before { opacity: 0.45; }
+
+/* 왼쪽 위 브랜드 필 */
+.brand-pill {
+  position: absolute;
+  top: clamp(18px, 3vh, 26px);
+  left: clamp(16px, 4vw, 24px);
+  z-index: 6;
+  padding: 9px 18px 10px;
+  font-size: 0.84rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: #fff;
+  background: var(--av-green);
+  border-radius: 13px;
+}
+
+/* 코인: 테두리 없이 아이콘 + 큰 숫자 */
+.coin-hud {
+  top: clamp(62px, 9.5vh, 76px);
+  bottom: auto;
+  left: clamp(16px, 4vw, 24px);
+  gap: 9px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.coin-hud svg { width: 25px; height: 25px; }
+.coin-hud .unit { display: none; }
+
+/* 오른쪽 아이콘 레일 */
+.top-buttons {
+  top: clamp(16px, 3vh, 24px);
+  right: clamp(10px, 2.6vw, 18px);
+  gap: 4px;
+}
+.hud-btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: none;
+  transition: background 140ms ease, transform 120ms ease;
+}
+.hud-btn svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hud-btn:hover { background: rgba(255, 255, 255, 0.07); }
+.hud-btn:active {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+  transform: scale(0.94);
+}
+
+/* 행성은 더 크게, 여백은 더 좁게 */
+.earth-btn {
+  width: min(58vmin, 320px);
+  height: min(58vmin, 320px);
+}
+.planet-stage { margin-bottom: 4px; }
+
+/* 점수: 박스 없이 큰 흰 숫자 */
+.play-area { gap: 8px; }
+
+.scoreboard {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.scoreboard .score {
+  font-size: clamp(2.7rem, 15vw, 4.6rem);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: #fff;
+}
+.play-hint {
+  margin: 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+/* 하단 왼쪽: 장착 칸 + 운석 */
+.equip-slots {
+  position: absolute;
+  left: clamp(18px, 4vw, 26px);
+  bottom: calc(clamp(18px, 3vh, 26px) + 36px);
+  gap: 7px;
+  margin: 0;
+}
+.equip-slot {
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  border-radius: 50%;
+}
+.equip-slot.is-filled {
+  padding: 2px;
+  background: #141414;
+  border: 1.5px solid rgba(255, 255, 255, 0.38);
+}
+
+.meteor-hud {
+  left: clamp(16px, 4vw, 24px);
+  right: auto;
+  bottom: clamp(18px, 3vh, 26px);
+  gap: 7px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+.meteor-hud svg { width: 22px; height: 22px; }
+.meteor-hud .unit { display: none; }
+
+/* 포션: 초록 알약 */
+.buff-chip {
+  right: clamp(16px, 4vw, 24px);
+  bottom: calc(clamp(18px, 3vh, 26px) + 36px);
+  padding: 7px 14px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  color: #04150a;
+  background: var(--av-green);
+  border-radius: 999px;
+}
+
+/* 처음으로 · 초기화: 눈에 덜 띄게 */
+.back-btn {
+  bottom: clamp(16px, 3vh, 24px);
+  padding: 0;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.26);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.back-btn:hover,
+.back-btn:focus-visible {
+  color: rgba(255, 255, 255, 0.7);
+  border: 0;
+  background: none;
+}
+
+.reset-btn {
+  left: auto;
+  right: clamp(16px, 4vw, 24px);
+  bottom: clamp(16px, 3vh, 24px);
+  padding: 0;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.22);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.reset-btn:hover,
+.reset-btn:focus-visible {
+  color: rgba(255, 255, 255, 0.6);
+  background: none;
+  border: 0;
+}
+
+/* 패널 · 카드 · 상점 · 시장 */
+.panel {
+  gap: 18px;
+  padding: clamp(20px, 4vh, 30px) clamp(18px, 4vw, 26px) 44px;
+  background: #000;
+}
+.panel-head h2 {
+  font-size: 1.12rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.panel-close {
+  width: 40px;
+  height: 40px;
+  font-size: 1rem;
+  color: #fff;
+  background: #161616;
+  border: 0;
+  border-radius: 50%;
+}
+.panel-close:hover { background: #212121; border: 0; }
+
+.shop-item,
+.market-row,
+.card {
+  background: var(--av-card);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: none;
+}
+.shop-item { padding: 16px; gap: 14px; }
+.card { padding: 12px 8px 10px; }
+.card:hover:not(.is-locked) {
+  background: #171717;
+  border: 0;
+  transform: translateY(-2px);
+}
+.card.is-equipped {
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--av-green);
+}
+.card-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+.card-meta { color: rgba(255, 255, 255, 0.4); }
+.card.is-locked { opacity: 0.32; }
+
+.market-row { padding: 14px 14px 12px; }
+.market-note,
+.inv-note {
+  font-size: 0.66rem;
+  line-height: 1.75;
+  color: rgba(255, 255, 255, 0.38);
+}
+.market-btn {
+  padding: 9px 15px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  color: #fff;
+  background: #1b1b1b;
+  border: 0;
+  border-radius: 999px;
+}
+.market-btn.is-buy {
+  color: #04150a;
+  background: var(--av-green);
+  border: 0;
+}
+.market-btn.is-sell {
+  color: #fff;
+  background: #232323;
+  border: 0;
+}
+.market-btn:hover:not(:disabled) { background: #262626; }
+.market-btn.is-buy:hover:not(:disabled) { background: #37d968; }
+.market-btn:disabled { opacity: 0.28; }
+.market-qty {
+  width: 56px;
+  padding: 8px 4px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fff;
+  background: #141414;
+  border: 1.5px solid #232323;
+  border-radius: 12px;
+}
+.market-qty:focus { border-color: var(--av-green); }
+
+.buy-btn {
+  padding: 10px 18px;
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #04150a;
+  background: var(--av-green);
+  border: 0;
+  border-radius: 999px;
+}
+.buy-btn:hover:not(:disabled) { background: #37d968; }
+.buy-btn:disabled {
+  color: rgba(255, 255, 255, 0.35);
+  background: #1b1b1b;
+  border: 0;
+}
+
+.toast {
+  background: #fff;
+  color: #000;
+  font-weight: 800;
+  border-radius: 999px;
+}
+
+/* 스타트 화면 */
+.mark {
+  margin: 0;
+  padding: 10px 22px 11px;
+  font-size: clamp(0.95rem, 4vw, 1.2rem);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  color: #fff;
+  background: var(--av-green);
+  border-radius: 12px;
+  text-shadow: none;
+}
+.rule { display: none; }
+.tagline {
+  font-size: 0.6rem;
+  letter-spacing: 0.38em;
+  color: rgba(255, 255, 255, 0.35);
+}
+.start-btn {
+  padding: 14px 40px;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #04150a;
+  background: var(--av-green);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+}
+.start-btn:hover,
+.start-btn:focus-visible {
+  color: #04150a;
+  background: #37d968;
+  border: 0;
+}
+.room-btn,
+.room-join-btn,
+.room-input {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #111;
+}
+
+</style>
+</head>
+<body>
+  <section id="start-screen" aria-label="시작 화면">
+    <div id="stage">
+      <svg class="globe" viewBox="0 0 200 200" role="img" aria-label="지구">
+        <defs>
+          <radialGradient id="earthOcean" cx="34%" cy="24%" r="88%">
+            <stop offset="0%"   stop-color="#1f6ea6" />
+            <stop offset="20%"  stop-color="#164f7d" />
+            <stop offset="44%"  stop-color="#0f3a60" />
+            <stop offset="66%"  stop-color="#0a2a49" />
+            <stop offset="84%"  stop-color="#061a30" />
+            <stop offset="95%"  stop-color="#03101e" />
+            <stop offset="100%" stop-color="#020a14" />
+          </radialGradient>
+
+          <linearGradient id="earthLand" x1="16%" y1="0%" x2="62%" y2="100%">
+            <stop offset="0%"   stop-color="#7a8a52" />
+            <stop offset="20%"  stop-color="#607744" />
+            <stop offset="44%"  stop-color="#4a6636" />
+            <stop offset="66%"  stop-color="#3d5a2f" />
+            <stop offset="84%"  stop-color="#4c6236" />
+            <stop offset="100%" stop-color="#5d6c3d" />
+          </linearGradient>
+
+          <radialGradient id="earthShade" cx="32%" cy="26%" r="86%">
+            <stop offset="0%"   stop-color="#ffffff" stop-opacity="0.16" />
+            <stop offset="30%"  stop-color="#ffffff" stop-opacity="0.02" />
+            <stop offset="52%"  stop-color="#000a16" stop-opacity="0.06" />
+            <stop offset="70%"  stop-color="#000a16" stop-opacity="0.30" />
+            <stop offset="84%"  stop-color="#00060f" stop-opacity="0.60" />
+            <stop offset="93%"  stop-color="#00040c" stop-opacity="0.82" />
+            <stop offset="100%" stop-color="#000206" stop-opacity="0.96" />
+          </radialGradient>
+
+          <radialGradient id="earthHaze" cx="46%" cy="44%" r="54%">
+            <stop offset="0%"   stop-color="#5fa8dd" stop-opacity="0" />
+            <stop offset="72%"  stop-color="#5fa8dd" stop-opacity="0.06" />
+            <stop offset="92%"  stop-color="#7cc0ec" stop-opacity="0.20" />
+            <stop offset="100%" stop-color="#8fd0ff" stop-opacity="0.30" />
+          </radialGradient>
+
+          <linearGradient id="earthRim" x1="4%" y1="0%" x2="84%" y2="100%">
+            <stop offset="0%"   stop-color="#e2f4ff" stop-opacity="0.9" />
+            <stop offset="28%"  stop-color="#9ed7f8" stop-opacity="0.5" />
+            <stop offset="56%"  stop-color="#4a92c6" stop-opacity="0.18" />
+            <stop offset="82%"  stop-color="#1d4c78" stop-opacity="0.05" />
+            <stop offset="100%" stop-color="#12314f" stop-opacity="0" />
+          </linearGradient>
+
+          <radialGradient id="earthGlint" cx="50%" cy="50%" r="50%">
+            <stop offset="0%"   stop-color="#eaf7ff" stop-opacity="0.22" />
+            <stop offset="56%"  stop-color="#b8dcff" stop-opacity="0.06" />
+            <stop offset="100%" stop-color="#b8dcff" stop-opacity="0" />
+          </radialGradient>
+
+          <radialGradient id="haloInner" cx="50%" cy="50%" r="50%">
+            <stop offset="92%"  stop-color="#9ad6ff" stop-opacity="0" />
+            <stop offset="97%"  stop-color="#9ad6ff" stop-opacity="0.20" />
+            <stop offset="100%" stop-color="#9ad6ff" stop-opacity="0" />
+          </radialGradient>
+
+          <radialGradient id="haloOuter" cx="50%" cy="50%" r="50%">
+            <stop offset="84%"  stop-color="#4f9fe8" stop-opacity="0" />
+            <stop offset="92%"  stop-color="#4f9fe8" stop-opacity="0.09" />
+            <stop offset="100%" stop-color="#4f9fe8" stop-opacity="0" />
+          </radialGradient>
+
+          <clipPath id="earthClip">
+            <circle cx="100" cy="100" r="88" />
+          </clipPath>
+
+          <!-- 구름: 노이즈로 형태를 흐트러뜨려 자연스럽게 -->
+          <filter id="cloudTex" x="-30%" y="-30%" width="160%" height="160%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.02 0.035" numOctaves="4" seed="9" result="t" />
+            <feDisplacementMap in="SourceGraphic" in2="t" scale="9"
+                               xChannelSelector="R" yChannelSelector="G" result="d" />
+            <feGaussianBlur in="d" stdDeviation="0.9" />
+          </filter>
+
+          <filter id="cloudThin" x="-30%" y="-30%" width="160%" height="160%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.03 0.05" numOctaves="5" seed="3" result="t" />
+            <feDisplacementMap in="SourceGraphic" in2="t" scale="6"
+                               xChannelSelector="R" yChannelSelector="G" result="d" />
+            <feGaussianBlur in="d" stdDeviation="0.7" />
+          </filter>
+
+          <filter id="landEdge" x="-5%" y="-5%" width="110%" height="110%">
+            <feGaussianBlur stdDeviation="0.22" />
+          </filter>
+
+          <mask id="earthLandMask">
+            <use href="#earthLandPaths" fill="#ffffff" />
+          </mask>
+
+          <!-- 실제 해안선 (퍼블릭 도메인 Natural Earth 110m, 정투영) -->
+          <g id="earthLandPaths">
+            <path d="M96.8,187.6 L93.8,187.6 L96.6,187.5 Z" />
+            <path d="M102.3,186.1 L97.9,187.0 L100.5,187.9 L97.8,188.0" />
+            <path d="M86.4,186.9 L97.3,187.8 L96.5,187.4 L96.8,186.9 L103.0,186.0" />
+            <path d="M94.8,181.4 L97.3,182.0 L93.7,182.3 L88.3,180.6 L91.8,181.5 L93.2,180.6 L94.2,181.0 Z" />
+            <path d="M103.3,179.8 L103.7,180.3 L101.2,180.6 L102.7,180.1 Z" />
+            <path d="M101.6,106.0 L100.1,106.0 L100.5,105.0 L101.7,104.8 Z" />
+            <path d="M94.8,93.5 L92.4,93.9 L92.6,93.0 L94.5,93.2 Z" />
+            <path d="M78.5,93.4 L76.5,92.7 L77.3,92.3 L79.5,93.4 Z" />
+            <path d="M84.8,90.7 L88.5,91.1 L90.8,92.8 L90.3,93.4 L87.4,93.0 L86.3,94.2 L84.9,93.2 L82.7,93.4 L82.0,92.9 L82.1,92.4 L85.0,92.5 L84.5,91.2 L83.6,91.0 L83.9,90.5 Z" />
+            <path d="M75.4,85.7 L75.8,86.3 L77.1,86.2 L80.5,89.1 L82.6,89.9 L81.4,90.4 L77.5,90.3 L78.5,89.5 L77.1,88.9 L76.5,87.5 L72.4,86.3 L71.9,86.0 L72.5,85.6 L68.1,86.3 L70.6,84.9 L74.2,85.0" />
+            <path d="M78.4,84.4 L77.4,83.1 L78.2,82.2 L78.5,83.5 Z" />
+            <path d="M78.5,80.1 L77.1,80.2 L77.1,79.7 L78.6,79.7 Z" />
+            <path d="M79.6,80.2 L79.3,81.2 L78.7,79.4" />
+            <path d="M171.3,51.5 L172.0,51.6 L171.6,52.0 Z" />
+            <path d="M167.5,50.8 L168.8,52.9 L167.2,52.4 L166.7,51.7 L167.4,51.1 Z" />
+            <path d="M162.7,48.9 L164.8,51.2 L164.3,51.6 L162.8,49.4 Z" />
+            <path d="M161.9,47.7 L162.5,48.7 L161.4,47.8 L161.0,46.7" />
+            <path d="M98.2,52.6 L100.0,52.8 L99.1,53.4 L97.7,52.8 L97.9,52.0 Z" />
+            <path d="M100.2,49.4 L97.5,48.4 L100.2,49.2 Z" />
+            <path d="M48.8,42.8 L48.1,41.9 L48.3,40.1 L49.0,39.3 L49.6,40.3 L49.1,42.1 Z" />
+            <path d="M105.7,47.4 L105.2,48.5 L105.8,48.0 L106.4,48.3 L106.1,48.7 L108.5,49.1 L108.3,50.0 L109.0,49.7 L109.7,51.2 L109.4,52.3 L108.2,52.2 L108.0,51.0 L106.9,52.1 L106.3,52.1 L107.0,51.5 L105.9,51.2 L102.8,51.3 L103.3,50.4 L102.8,50.1 L104.5,47.3 L105.8,46.2 L106.1,46.6 Z" />
+            <path d="M51.2,35.0 L49.4,37.1 L51.2,34.8 Z" />
+            <path d="M144.2,39.9 L143.8,40.9 L142.9,41.0 L141.0,38.7 L141.3,36.8 L143.7,38.8" />
+            <path d="M147.9,32.7 L148.8,33.6 L147.8,33.3 L147.3,32.3 Z" />
+            <path d="M139.3,32.8 L140.0,34.0 L140.8,33.5 L142.2,35.4 L147.8,37.8 L149.2,39.3 L149.4,40.1 L147.8,40.9 L147.3,42.1 L146.9,42.0 L146.8,40.2 L145.3,39.9 L145.5,39.4 L144.1,38.2 L144.9,38.0 L144.4,37.4 L139.9,35.1 L138.8,33.1 Z" />
+            <path d="M87.8,34.0 L87.0,34.4 L87.7,33.8 Z" />
+            <path d="M86.3,33.3 L84.8,33.4 L86.4,33.1 Z" />
+            <path d="M85.7,30.3 L87.9,32.4 L87.2,32.7 L86.2,31.9 L84.1,32.7 L84.2,32.1 L83.3,32.1 L85.4,30.2 Z" />
+            <path d="M125.9,27.5 L127.7,28.5 L127.9,29.3 L127.0,30.5 L124.4,30.5 L124.6,30.0 L123.0,29.8 L123.5,29.2 L122.2,29.2 L122.0,28.6 L123.9,28.7 L125.1,27.6 Z" />
+            <path d="M91.8,29.3 L91.1,29.3 L91.6,28.4 L92.5,28.6 L92.3,29.1 Z" />
+            <path d="M82.6,26.5 L81.0,26.0 L82.3,25.5 L82.6,26.2 Z" />
+            <path d="M74.3,16.2 L75.4,15.9 L74.4,16.2 Z" />
+    <path d="M85.3,26.6 L84.6,27.4 L85.7,26.9 L85.4,28.7 L87.9,26.5 L89.2,26.9 L89.7,27.3 L88.6,29.1 L85.9,29.4 L84.0,31.0 L77.2,34.2 L75.5,36.1
+      L76.4,36.4 L75.9,38.3 L77.0,38.2 L80.4,41.0 L82.6,41.3 L81.9,43.5 L83.0,46.1 L84.7,44.6 L84.4,42.1 L87.8,40.1 L87.0,37.5 L88.3,36.5 L88.7,33.9
+      L91.6,33.9 L93.1,35.4 L94.4,35.5 L94.2,37.7 L95.4,38.6 L98.0,36.3 L100.5,40.0 L100.2,40.7 L104.1,42.7 L105.7,44.2 L105.9,45.6 L101.9,48.0
+      L95.7,48.0 L90.5,52.1 L95.4,49.3 L96.9,49.2 L97.8,49.8 L96.8,50.7 L97.4,53.0 L98.7,53.7 L100.5,53.5 L101.6,52.1 L102.3,53.5 L96.3,56.6
+      L95.4,56.5 L95.4,55.3 L97.4,54.3 L94.4,54.4 L94.6,54.9 L91.0,56.3 L90.0,58.0 L90.9,59.0 L86.2,60.0 L84.7,62.5 L84.1,61.7 L84.4,63.2 L83.1,64.8
+      L83.5,63.8 L83.1,62.1 L82.9,63.6 L82.2,63.3 L82.9,63.8 L83.0,67.2 L75.1,72.6 L74.8,74.7 L75.7,79.4 L74.9,81.9 L73.9,81.8 L73.3,80.8 L72.4,78.2
+      L72.5,75.8 L71.4,74.3 L70.0,74.8 L68.6,73.5 L65.3,73.2 L64.7,73.4 L64.9,74.7 L63.7,74.8 L62.2,73.8 L59.7,73.4 L56.0,74.9 L54.8,76.1 L52.3,83.3
+      L53.5,89.2 L55.2,90.5 L59.1,89.9 L60.0,89.4 L61.1,86.9 L65.3,86.6 L65.4,87.7 L63.6,91.4 L63.0,91.0 L62.5,94.0 L61.7,94.9 L67.0,95.3 L69.0,96.6
+      L69.2,98.1 L67.9,103.0 L70.0,106.4 L71.8,106.7 L73.8,105.8 L77.7,107.5 L79.5,106.4 L79.8,104.6 L80.7,104.0 L82.9,103.8 L85.4,102.1 L86.3,102.6
+      L86.0,103.5 L85.1,103.6 L85.5,105.2 L84.8,106.0 L85.4,107.3 L86.0,107.2 L86.4,106.1 L85.9,104.4 L87.8,103.8 L88.1,102.6 L90.7,105.2 L93.6,105.1
+      L95.6,106.0 L96.5,105.1 L100.2,105.0 L98.9,105.5 L99.4,106.2 L101.8,107.1 L102.0,108.3 L104.4,109.2 L105.4,110.9 L107.4,112.2 L112.2,112.4
+      L116.3,114.6 L117.5,118.0 L118.3,118.2 L118.4,119.3 L117.2,120.5 L117.7,121.0 L120.4,121.1 L120.4,122.5 L121.5,121.5 L125.9,122.7 L126.6,123.5
+      L126.3,124.3 L128.0,123.7 L133.0,124.0 L136.7,126.4 L139.0,126.7 L140.0,129.7 L139.3,132.1 L133.9,138.3 L132.4,144.9 L129.3,150.3 L127.7,151.7
+      L124.1,152.5 L119.8,154.6 L118.5,155.9 L117.5,159.2 L110.3,165.6 L107.3,166.2 L104.6,165.3 L104.4,165.8 L106.0,166.6 L105.8,167.3 L106.5,167.7
+      L105.1,169.5 L99.6,170.1 L99.8,171.8 L96.4,172.1 L96.6,173.0 L98.4,173.4 L96.5,174.2 L96.1,175.4 L94.3,175.8 L94.1,176.4 L96.2,177.1 L93.1,179.5
+      L94.2,180.5 L91.8,180.8 L91.5,181.3 L87.9,180.2 L86.3,177.8 L87.4,176.6 L85.7,176.3 L86.5,175.7 L86.5,174.4 L87.8,174.7 L87.9,173.0 L87.1,172.7
+      L87.0,173.8 L86.3,173.6 L86.7,170.2 L85.9,168.2 L86.4,168.2 L87.8,163.5 L87.3,159.6 L87.9,158.2 L88.5,150.8 L87.8,146.9 L79.4,141.6 L73.4,130.8
+      L71.2,129.1 L71.6,128.5 L70.9,127.1 L73.2,124.2 L72.8,123.5 L72.3,124.2 L71.4,123.5 L71.5,121.7 L72.7,119.1 L74.5,118.3 L75.1,116.5 L75.9,116.4
+      L77.1,114.8 L76.5,114.4 L76.9,111.7 L75.4,108.3 L75.7,107.9 L73.8,106.8 L72.4,108.0 L73.0,108.9 L71.7,109.3 L70.6,107.8 L69.0,107.7 L66.2,104.3
+      L65.9,105.1 L65.2,104.5 L65.3,102.7 L62.8,99.6 L63.1,99.1 L61.8,99.1 L58.3,97.5 L54.4,93.4 L51.9,93.8 L44.6,88.3 L43.1,85.4 L43.7,81.9
+      L41.7,76.2 L42.1,74.9 L40.8,70.6 L41.4,67.2 L40.4,66.0 L39.5,68.3 L40.1,74.0 L39.8,77.7 L40.4,79.6 L39.7,80.0 L38.6,76.6 L39.2,74.8 L37.7,71.6
+      L39.0,70.6 L38.5,68.9 L39.4,63.6 L39.2,62.0 L38.2,60.6 L40.5,52.3 L47.9,42.9 L48.5,43.4 L47.8,44.6 L49.6,42.4 L49.4,39.4 L55.8,31.0 L55.4,29.9
+      L57.3,26.3 L54.9,26.7 L57.7,25.4 L50.0,27.8 L54.7,25.9 L54.3,25.9 L54.9,25.1 L57.8,23.3 L63.0,21.4 L65.2,19.8 L65.8,19.8 L64.9,20.5 L68.6,18.6
+      L70.8,18.4 L72.0,18.6 L70.5,19.7 L69.5,22.4 L73.1,22.4 L72.3,23.3 L73.5,23.0 L72.6,23.6 L73.6,23.4 L74.6,24.9 L73.5,25.7 L73.9,26.0 L75.5,26.2
+      L75.3,26.8 L77.8,25.9 L77.8,26.7 L78.7,27.3 L81.3,26.8 L81.7,27.2 L80.9,28.0 L83.2,26.7 L83.0,25.7 L85.0,24.4 L85.3,25.9 L84.5,26.3 Z" />
+            <path d="M79.8,22.1 L79.1,22.3 L80.1,22.3 L80.0,22.8 L80.9,22.5 L80.0,23.6 L82.0,22.7 L80.7,24.4 L81.1,25.4 L80.6,25.7 L79.3,26.3 L78.3,25.6 L74.9,25.4 L75.2,25.0 L74.6,24.6 L75.2,23.9 L77.2,24.1 L75.7,23.5 L77.2,23.1 L76.5,22.6 L79.8,21.9 Z" />
+            <path d="M83.0,22.6 L82.1,23.0 L83.0,22.4 Z" />
+            <path d="M93.7,24.3 L92.1,24.4 L92.0,23.7 L93.1,23.8 Z" />
+            <path d="M89.4,23.9 L89.4,24.4 L91.5,23.6 L91.3,25.0 L92.9,24.5 L94.1,25.8 L95.0,25.6 L96.9,26.9 L97.3,27.7 L96.2,28.1 L100.1,29.8 L98.8,31.6 L97.1,30.3 L96.3,30.4 L96.1,30.9 L98.2,33.2 L97.9,33.9 L95.4,32.8 L97.0,34.6 L93.7,33.6 L91.6,31.7 L89.2,31.6 L89.9,31.0 L92.4,31.0 L93.7,29.3 L91.3,26.6 L89.9,26.9 L86.8,25.9 L87.3,24.4 L90.1,23.4 Z" />
+            <path d="M84.8,22.6 L85.8,22.9 L84.2,24.5 L82.9,24.5 L82.8,23.4 L84.0,22.9 Z" />
+            <path d="M86.5,23.8 L85.1,24.2 L87.1,22.8 L88.3,23.2 L87.1,23.8 Z" />
+            <path d="M76.1,22.6 L74.8,22.7 L75.4,21.8 L78.8,20.4 L79.7,20.6 L80.2,21.1 L79.9,21.7 L76.6,22.4 Z" />
+            <path d="M88.0,22.2 L86.9,22.1 L88.2,22.0 Z" />
+            <path d="M88.0,20.8 L86.6,22.0 L85.9,21.8 L86.5,20.9 L87.8,20.9 Z" />
+            <path d="M84.8,20.6 L85.2,20.9 L84.1,21.5 L81.8,21.4 L82.8,21.0 L81.5,20.5 L83.5,19.9 L83.8,21.0 L85.3,20.3 Z" />
+            <path d="M125.3,15.9 L115.5,13.7 L124.7,15.9 Z" />
+            <path d="M89.4,20.8 L90.1,21.1 L90.0,22.0 L93.1,22.5 L91.9,23.1 L89.6,22.9 L88.3,22.4 L88.9,20.6 Z" />
+            <path d="M84.7,19.3 L82.0,19.9 L84.3,19.2 Z" />
+            <path d="M171.9,150.7 L175.7,144.6 L179.2,136.8 L183.6,121.9 L184.2,113.4 L183.1,108.7 L183.5,102.1 L182.7,100.0 L181.3,101.6 L180.1,99.2 L178.5,100.2 L176.0,103.6 L173.8,103.7 L171.0,106.0 L165.9,102.2 L163.4,98.1 L161.2,96.6 L160.8,94.5 L159.5,93.0 L160.3,90.6 L160.0,87.6 L157.8,82.1 L158.2,75.1 L160.4,68.6 L159.0,64.9 L159.7,62.2 L159.2,59.7 L162.2,59.6 L163.2,56.7 L166.0,54.6 L166.3,53.6 L167.2,54.2 L167.3,53.7 L169.7,57.9 L172.6,58.4 L173.4,59.4 L175.1,59.8 L173.5,55.7 L175.5,55.9 L171.7,49.1 L169.9,46.6 L170.9,48.3 L170.5,47.9 L171.0,49.1 L170.6,49.1 L167.9,46.3 L164.7,40.4" />
+    <path d="M162.9,38.5 L158.6,34.5 L166.4,43.7 L167.2,45.4 L166.4,44.9 L167.3,46.3 L166.7,46.0 L169.5,49.0 L170.5,51.0 L165.0,45.5 L159.4,42.7
+      L160.9,44.7 L166.3,47.6 L166.6,48.1 L165.7,47.7 L167.8,51.1 L165.7,48.6 L159.4,45.3 L159.8,47.3 L158.7,47.5 L158.3,48.2 L159.4,49.7 L159.1,51.3
+      L160.7,54.3 L161.0,57.6 L159.6,58.1 L159.5,59.4 L157.9,58.3 L156.3,59.0 L151.1,51.2 L151.4,50.0 L155.4,49.0 L155.1,48.2 L153.4,45.8 L148.9,43.4
+      L150.5,42.9 L149.2,41.7 L150.1,41.9 L150.4,40.6 L149.7,39.6 L149.8,38.5 L148.5,36.8 L148.7,35.7 L149.2,35.6 L145.3,32.5 L144.8,31.2 L149.4,34.6
+      L149.3,33.8 L150.5,34.2 L149.8,32.4 L150.7,32.3 L147.1,29.3 L146.7,28.9 L147.8,29.2 L144.9,27.6 L144.0,25.8 L143.3,25.7 L144.0,27.1 L142.7,26.7
+      L136.4,22.7 L135.7,22.6 L136.0,23.1 L139.7,25.8 L144.7,28.8 L148.5,32.6 L142.6,29.7 L143.5,31.1 L143.5,31.6 L142.4,31.3 L138.1,28.5 L136.2,25.7
+      L128.4,19.2 L132.9,19.3 L135.2,20.4 L134.8,20.9 L138.3,21.9 L131.0,18.4 L132.5,18.6 L125.0,15.6" />
+            <path d="M90.0,20.5 L89.5,20.2 L90.1,20.5 Z" />
+            <path d="M86.0,19.6 L85.4,19.4 L86.4,19.5 Z" />
+            <path d="M87.1,19.1 L86.3,19.1 L87.1,19.0 Z" />
+            <path d="M89.9,20.1 L89.3,20.0 L89.9,19.5 L90.2,19.9 Z" />
+            <path d="M89.0,19.8 L87.9,19.5 L88.8,19.0 L89.3,19.5 Z" />
+            <path d="M115.5,16.6 L119.7,17.9 L115.1,17.2 L114.9,16.6 Z" />
+            <path d="M114.6,16.0 L116.0,16.2 L115.8,16.6 L114.2,16.1 Z" />
+            <path d="M105.3,12.3 L106.7,12.6 L104.8,12.4 Z" />
+            <path d="M93.3,19.5 L91.3,20.2 L90.9,20.1 L91.6,19.4 L91.2,19.1 L92.7,18.4 L93.6,19.1 Z" />
+            <path d="M98.8,17.8 L100.0,18.2 L97.5,19.7 L95.8,19.9 L95.9,20.4 L93.3,21.9 L90.5,21.4 L91.8,20.5 L92.6,20.9 L92.2,20.2 L93.7,19.1 L95.1,19.1 L93.7,18.9 L93.9,18.1 L98.4,17.7 Z" />
+            <path d="M105.7,17.1 L107.3,17.3 L106.2,18.0 L110.2,17.7 L110.0,18.6 L116.1,22.0 L115.5,22.2 L116.5,22.7 L115.7,23.0 L117.2,23.7 L116.2,23.8 L118.8,24.8 L116.7,24.5 L117.3,25.5 L119.1,25.3 L118.2,27.0 L116.5,27.6 L115.5,29.8 L113.8,30.5 L114.0,32.5 L113.3,33.4 L114.0,36.0 L113.0,36.2 L111.6,35.4 L110.2,35.5 L107.0,32.8 L104.8,29.5 L105.8,27.0 L103.9,27.3 L103.8,26.3 L105.4,26.4 L103.0,25.6 L103.3,24.8 L101.3,22.6 L97.6,22.2 L96.8,21.5 L98.4,21.3 L96.4,20.8 L99.0,20.0 L98.4,19.5 L99.9,18.5 L103.8,18.5 L103.0,18.0 L104.4,17.2" />
+          </g>
+        </defs>
+
+        <circle class="halo-outer" cx="100" cy="100" r="106" />
+        <circle class="halo-inner" cx="100" cy="100" r="96" />
+
+        <g clip-path="url(#earthClip)">
+          <circle cx="100" cy="100" r="88" fill="url(#earthOcean)" />
+
+          <g filter="url(#landEdge)">
+            <use href="#earthLandPaths" fill="url(#earthLand)" fill-rule="evenodd" />
+          </g>
+
+          <!-- 지형 색조: 사막 / 열대우림 / 한랭지 (대륙 안쪽에만) -->
+          <g mask="url(#earthLandMask)">
+            <g filter="url(#landEdge)">
+              <rect x="0" y="0" width="200" height="200" fill="url(#earthLand)" opacity="0.35" />
+            </g>
+            <ellipse cx="118" cy="72" rx="16" ry="8" fill="#c8a06a" opacity="0.45"
+                     transform="rotate(-8 118 72)" />
+            <ellipse cx="136" cy="63" rx="9" ry="5" fill="#c8a06a" opacity="0.4" />
+            <ellipse cx="160" cy="126" rx="11" ry="6" fill="#bf9459" opacity="0.42" />
+            <ellipse cx="152" cy="44" rx="12" ry="5" fill="#b9946a" opacity="0.3" />
+            <ellipse cx="84" cy="112" rx="9" ry="13" fill="#1f3d1c" opacity="0.5"
+                     transform="rotate(-14 84 112)" />
+            <ellipse cx="120" cy="88" rx="7" ry="10" fill="#1f3d1c" opacity="0.45"
+                     transform="rotate(10 120 88)" />
+            <ellipse cx="60" cy="47" rx="18" ry="7" fill="#8b9878" opacity="0.35"
+                     transform="rotate(-10 60 47)" />
+            <ellipse cx="150" cy="40" rx="18" ry="6" fill="#8b9878" opacity="0.3"
+                     transform="rotate(-6 150 40)" />
+          </g>
+
+          <!-- 극지방 얼음 -->
+          <ellipse cx="100" cy="9" rx="21" ry="7" fill="#f2f9ff" opacity="0.62" />
+          <ellipse cx="100" cy="214" rx="100" ry="30" fill="#eef6ff" opacity="0.78" />
+
+          <!-- 구름: 큰 덩어리 -->
+          <g filter="url(#cloudTex)" fill="#ffffff" opacity="0.4">
+            <ellipse cx="74" cy="43" rx="28" ry="6.5" transform="rotate(-14 74 43)" />
+            <ellipse cx="106" cy="57" rx="24" ry="5.5" transform="rotate(10 106 57)" />
+            <ellipse cx="118" cy="112" rx="26" ry="6" transform="rotate(2 118 112)" />
+            <ellipse cx="66" cy="132" rx="22" ry="5.5" transform="rotate(-8 66 132)" />
+            <ellipse cx="88" cy="88" rx="16" ry="4" transform="rotate(-4 88 88)" />
+          </g>
+
+          <!-- 구름: 얇은 줄기 -->
+          <g filter="url(#cloudThin)" fill="#ffffff" opacity="0.26">
+            <ellipse cx="92" cy="27" rx="22" ry="2.6" transform="rotate(-4 92 27)" />
+            <ellipse cx="46" cy="106" rx="16" ry="2.4" transform="rotate(7 46 106)" />
+            <ellipse cx="126" cy="146" rx="24" ry="2.6" transform="rotate(-5 126 146)" />
+            <ellipse cx="154" cy="73" rx="15" ry="2.4" transform="rotate(10 154 73)" />
+            <ellipse cx="100" cy="166" rx="30" ry="2.6" transform="rotate(-3 100 166)" />
+            <ellipse cx="40" cy="132" rx="18" ry="2.4" transform="rotate(6 40 132)" />
+            <ellipse cx="160" cy="110" rx="14" ry="2.2" transform="rotate(-8 160 110)" />
+            <ellipse cx="56" cy="70" rx="14" ry="2.2" transform="rotate(12 56 70)" />
+          </g>
+
+          <!-- 낮/밤 경계 + 대기 산란 -->
+          <circle cx="100" cy="100" r="88" fill="url(#earthShade)" />
+          <circle cx="100" cy="100" r="88" fill="url(#earthHaze)" />
+          <ellipse cx="70" cy="58" rx="30" ry="19" fill="url(#earthGlint)"
+                   transform="rotate(-22 70 58)" />
+        </g>
+
+        <circle cx="100" cy="100" r="88" fill="none" stroke="url(#earthRim)" stroke-width="1.1" />
+      </svg>
+
+      <div class="title-block">
+        <h1 class="mark">PLANET</h1>
+        <div class="rule"></div>
+      </div>
+
+      <div class="action-block">
+        <p class="tagline">PRESS START</p>
+        <button id="start-btn" class="start-btn" type="button">시작하기</button>
+      </div>
+
+    </div>
+
+    <div class="room-block">
+      <button id="create-room" class="room-btn" type="button">함께 하기</button>
+      <input id="room-code" class="room-input" type="text" maxlength="4" placeholder="방 코드"
+             aria-label="방 코드" autocomplete="off" spellcheck="false" />
+      <button id="join-room" class="room-join-btn" type="button">참여</button>
+    </div>
+
+    <span class="hint">ENTER / SPACE</span>
+  </section>
+
+  <!-- 행성 도안 (툰 스타일, 인라인 SVG) -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+    <defs>
+      <clipPath id="bodyClip">
+        <circle cx="100" cy="100" r="84" />
+      </clipPath>
+
+      <!-- 수성 -->
+      <symbol id="planet-mercury" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="84" fill="#b9bec7" stroke="#0e2233" stroke-width="8" />
+        <g clip-path="url(#bodyClip)">
+          <g fill="#9aa1ab">
+            <circle cx="72" cy="76" r="13" />
+            <circle cx="120" cy="92" r="9" />
+            <circle cx="92" cy="132" r="11" />
+            <circle cx="140" cy="132" r="7" />
+            <circle cx="56" cy="112" r="7" />
+          </g>
+          <ellipse cx="74" cy="54" rx="30" ry="16" fill="#ffffff" opacity="0.18" transform="rotate(-24 74 54)" />
+        </g>
+      </symbol>
+
+      <!-- 금성 -->
+      <symbol id="planet-venus" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="84" fill="#f0c069" stroke="#0e2233" stroke-width="8" />
+        <g clip-path="url(#bodyClip)">
+          <g fill="none" stroke="#f8dfa6" stroke-width="10" stroke-linecap="round" opacity="0.85">
+            <path d="M32,82 C60,66 92,96 120,82 C140,72 156,78 168,88" />
+            <path d="M34,124 C62,110 88,134 116,122 C138,112 154,120 166,128" />
+          </g>
+          <ellipse cx="74" cy="54" rx="30" ry="16" fill="#ffffff" opacity="0.18" transform="rotate(-24 74 54)" />
+        </g>
+      </symbol>
+
+      <!-- 지구 (실사풍 · 실제 해안선) -->
+      <symbol id="planet-earth" viewBox="0 0 200 200">
+        <defs>
+          <radialGradient id="pEarthOcean" cx="34%" cy="24%" r="88%">
+            <stop offset="0%"   stop-color="#1f6ea6" />
+            <stop offset="34%"  stop-color="#123c62" />
+            <stop offset="70%"  stop-color="#0a2745" />
+            <stop offset="100%" stop-color="#030d19" />
+          </radialGradient>
+          <radialGradient id="pEarthShade" cx="32%" cy="26%" r="86%">
+            <stop offset="0%"   stop-color="#ffffff" stop-opacity="0.16" />
+            <stop offset="50%"  stop-color="#000a16" stop-opacity="0.06" />
+            <stop offset="74%"  stop-color="#000a16" stop-opacity="0.36" />
+            <stop offset="90%"  stop-color="#00040c" stop-opacity="0.74" />
+            <stop offset="100%" stop-color="#000206" stop-opacity="0.95" />
+          </radialGradient>
+          <linearGradient id="pEarthRim" x1="4%" y1="0%" x2="84%" y2="100%">
+            <stop offset="0%"   stop-color="#e2f4ff" stop-opacity="0.85" />
+            <stop offset="34%"  stop-color="#9ed7f8" stop-opacity="0.4" />
+            <stop offset="100%" stop-color="#12314f" stop-opacity="0" />
+          </linearGradient>
+          <clipPath id="pEarthClip">
+            <circle cx="100" cy="100" r="84" />
+          </clipPath>
+          <filter id="pCloudBlur" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="1.6" />
+          </filter>
+        </defs>
+
+        <circle cx="100" cy="100" r="93" fill="none" stroke="#5aa8ef" stroke-opacity="0.07" stroke-width="3" />
+        <circle cx="100" cy="100" r="84" fill="url(#pEarthOcean)" />
+        <g clip-path="url(#pEarthClip)" transform="translate(100 100) scale(0.9545) translate(-100 -100)">
+          <use href="#earthLandPaths" fill="#4a6636" fill-rule="evenodd" />
+          <ellipse cx="100" cy="9" rx="21" ry="7" fill="#f2f9ff" opacity="0.6" />
+          <ellipse cx="100" cy="212" rx="98" ry="28" fill="#eef6ff" opacity="0.78" />
+          <g filter="url(#pCloudBlur)" fill="#ffffff" opacity="0.3">
+            <ellipse cx="84" cy="50" rx="24" ry="3.2" transform="rotate(-12 84 50)" />
+            <ellipse cx="110" cy="70" rx="20" ry="2.8" transform="rotate(8 110 70)" />
+            <ellipse cx="70" cy="112" rx="19" ry="2.6" transform="rotate(-4 70 112)" />
+            <ellipse cx="124" cy="140" rx="20" ry="2.6" transform="rotate(5 124 140)" />
+          </g>
+          <circle cx="100" cy="100" r="84" fill="url(#pEarthShade)" />
+        </g>
+        <circle cx="100" cy="100" r="84" fill="none" stroke="url(#pEarthRim)" stroke-width="1.1" />
+      </symbol>
+
+      <!-- 화성 -->
+      <symbol id="planet-mars" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="84" fill="#e06a3c" stroke="#0e2233" stroke-width="8" />
+        <g clip-path="url(#bodyClip)">
+          <path d="M48,62 L86,52 L98,70 L72,86 L46,80 Z" fill="#b8502c" />
+          <path d="M110,104 L152,96 L162,118 L132,134 L106,122 Z" fill="#b8502c" />
+          <circle cx="76" cy="134" r="12" fill="#b8502c" />
+          <ellipse cx="100" cy="24" rx="36" ry="15" fill="#f4f4f4" />
+          <ellipse cx="74" cy="54" rx="30" ry="16" fill="#ffffff" opacity="0.14" transform="rotate(-24 74 54)" />
+        </g>
+      </symbol>
+
+      <!-- 목성 -->
+      <symbol id="planet-jupiter" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="84" fill="#e7c7a3" stroke="#0e2233" stroke-width="8" />
+        <g clip-path="url(#bodyClip)">
+          <rect x="16" y="50" width="168" height="20" fill="#c99a6b" />
+          <rect x="16" y="88" width="168" height="14" fill="#f6e7d0" />
+          <rect x="16" y="116" width="168" height="22" fill="#c99a6b" />
+          <rect x="16" y="148" width="168" height="12" fill="#f6e7d0" />
+          <ellipse cx="76" cy="128" rx="18" ry="10" fill="#c1543a" />
+          <ellipse cx="74" cy="54" rx="30" ry="16" fill="#ffffff" opacity="0.18" transform="rotate(-24 74 54)" />
+        </g>
+      </symbol>
+
+      <!-- 토성 -->
+      <symbol id="planet-saturn" viewBox="0 0 200 200">
+        <g transform="rotate(-14 100 100)">
+          <ellipse cx="100" cy="100" rx="112" ry="30" fill="none" stroke="#0e2233" stroke-width="20" />
+          <ellipse cx="100" cy="100" rx="112" ry="30" fill="none" stroke="#e8c98a" stroke-width="13" />
+        </g>
+        <circle cx="100" cy="100" r="84" fill="#f0d79a" stroke="#0e2233" stroke-width="8" />
+        <g clip-path="url(#bodyClip)">
+          <rect x="16" y="64" width="168" height="12" fill="#e3c37e" opacity="0.65" />
+          <rect x="16" y="118" width="168" height="14" fill="#e3c37e" opacity="0.65" />
+          <ellipse cx="74" cy="54" rx="30" ry="16" fill="#ffffff" opacity="0.18" transform="rotate(-24 74 54)" />
+        </g>
+        <g transform="rotate(-14 100 100)">
+          <ellipse cx="100" cy="100" rx="112" ry="30" fill="none" stroke="#0e2233" stroke-width="20" stroke-dasharray="242 242" />
+          <ellipse cx="100" cy="100" rx="112" ry="30" fill="none" stroke="#e8c98a" stroke-width="13" stroke-dasharray="242 242" />
+        </g>
+      </symbol>
+
+      <!-- 천왕성 -->
+      <symbol id="planet-uranus" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="84" fill="#9fe6e3" stroke="#0e2233" stroke-width="8" />
+        <g clip-path="url(#bodyClip)">
+          <rect x="16" y="74" width="168" height="16" fill="#bff2f0" opacity="0.8" />
+          <rect x="16" y="112" width="168" height="12" fill="#bff2f0" opacity="0.6" />
+          <ellipse cx="74" cy="54" rx="30" ry="16" fill="#ffffff" opacity="0.22" transform="rotate(-24 74 54)" />
+        </g>
+      </symbol>
+
+      <!-- 해왕성 -->
+      <symbol id="planet-neptune" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="84" fill="#4a72d8" stroke="#0e2233" stroke-width="8" />
+        <g clip-path="url(#bodyClip)">
+          <rect x="16" y="68" width="168" height="14" fill="#6f93ee" opacity="0.85" />
+          <rect x="16" y="120" width="168" height="16" fill="#3a5ec0" opacity="0.85" />
+          <ellipse cx="118" cy="106" rx="16" ry="9" fill="#2f4c9e" />
+          <ellipse cx="74" cy="54" rx="30" ry="16" fill="#ffffff" opacity="0.16" transform="rotate(-24 74 54)" />
+        </g>
+      </symbol>
+
+      <!-- 소행성 6종 (일반 · 희귀 · 에픽 · 전설 · 신화 · 우주) -->
+      <symbol id="asteroid-normal" viewBox="0 0 64 64">
+        <path d="M18,26 L28,17 L42,20 L51,31 L47,45 L34,50 L21,44 L15,34 Z" fill="#a39788" stroke="#0e2233" stroke-width="3" stroke-linejoin="round" />
+        <circle cx="29" cy="30" r="4.6" fill="#857a6d" />
+        <circle cx="40" cy="38" r="3.2" fill="#857a6d" />
+        <circle cx="35" cy="24" r="2.4" fill="#857a6d" />
+      </symbol>
+
+      <symbol id="asteroid-rare" viewBox="0 0 64 64">
+        <path d="M20,20 L36,14 L50,24 L52,40 L40,50 L24,48 L14,36 Z" fill="#7fb8e8" stroke="#0e2233" stroke-width="3" stroke-linejoin="round" />
+        <path d="M20,20 L36,14 L40,30 L24,34 Z" fill="#cfe8ff" />
+        <path d="M40,30 L52,40 L40,50 Z" fill="#5f9ed6" />
+        <circle cx="30" cy="42" r="2.6" fill="#eaf6ff" />
+      </symbol>
+
+      <symbol id="asteroid-epic" viewBox="0 0 64 64">
+        <path d="M32,8 L47,20 L53,38 L42,52 L24,52 L12,38 L17,20 Z" fill="#a86bff" stroke="#0e2233" stroke-width="3" stroke-linejoin="round" />
+        <path d="M32,8 L47,20 L32,30 L17,20 Z" fill="#d7b8ff" />
+        <path d="M32,30 L47,20 L53,38 L42,52 Z" fill="#8a4ae0" />
+        <path d="M32,30 L42,52 L24,52 Z" fill="#6f2fc4" />
+        <circle cx="22" cy="34" r="2.2" fill="#f0e2ff" />
+      </symbol>
+
+      <symbol id="asteroid-legendary" viewBox="0 0 64 64">
+        <path d="M18,24 L30,14 L46,18 L54,32 L48,48 L32,54 L18,46 L12,34 Z" fill="#d98a2b" stroke="#0e2233" stroke-width="3" stroke-linejoin="round" />
+        <path d="M22,30 L30,26 L36,34 L28,40 Z" fill="#ffd36b" />
+        <path d="M40,24 L46,30 L44,40 L38,36 Z" fill="#ff9a3c" />
+        <path d="M26,42 L34,46 L30,52 L24,48 Z" fill="#ffb347" />
+        <circle cx="20" cy="36" r="2" fill="#ffe9a8" />
+      </symbol>
+
+      <symbol id="asteroid-mythic" viewBox="0 0 64 64">
+        <path d="M32,5 L38,17 L51,12 L48,26 L58,33 L47,41 L50,55 L36,52 L28,60 L24,47 L9,47 L15,35 L5,27 L19,23 Z"
+              fill="#e0475c" stroke="#0e2233" stroke-width="3" stroke-linejoin="round" />
+        <circle cx="26" cy="30" r="3.4" fill="#9c2438" />
+        <circle cx="38" cy="37" r="2.6" fill="#9c2438" />
+        <circle cx="33" cy="45" r="2" fill="#9c2438" />
+      </symbol>
+
+      <symbol id="asteroid-cosmic" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="22" fill="#2a2350" stroke="#0e2233" stroke-width="3" />
+        <path d="M15,27 C23,19 34,17 44,22 C51,26 53,34 49,39" fill="none" stroke="#7a5cff" stroke-width="4" stroke-linecap="round" opacity="0.85" />
+        <circle cx="24" cy="27" r="1.7" fill="#ffffff" />
+        <circle cx="38" cy="22" r="1.3" fill="#ffffff" />
+        <circle cx="41" cy="35" r="1.9" fill="#ffffff" />
+        <circle cx="29" cy="41" r="1.2" fill="#ffffff" />
+        <ellipse cx="32" cy="32" rx="29" ry="8.5" fill="none" stroke="#8fd8ff" stroke-width="2"
+                 transform="rotate(-18 32 32)" opacity="0.9" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <main id="game-screen">
+    <div class="brand-pill" aria-hidden="true">PLANET</div>
+
+    <div class="coin-hud" aria-label="코인 화폐">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="22" fill="#ffcf4d" stroke="#0e2233" stroke-width="4" />
+        <circle cx="32" cy="32" r="13" fill="none" stroke="#e2a02a" stroke-width="3" />
+        <circle cx="24" cy="24" r="4" fill="#fff3c4" opacity="0.9" />
+      </svg>
+      <span id="coin-count">1,000</span>
+      <span class="unit">코인</span>
+    </div>
+
+    <div id="room-chip" class="room-chip" hidden></div>
+
+    <div class="top-buttons">
+      <button id="shop-btn" class="hud-btn" type="button" aria-label="상점" title="상점">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 12.5V21H4v-8.5M2.5 8.5h19V13h-19z" />
+          <path d="M12 8.5V21" />
+          <path d="M12 8.5S9.6 3.4 7.1 4.8 8.6 8.5 12 8.5Z" />
+          <path d="M12 8.5s2.4-5.1 4.9-3.7S15.4 8.5 12 8.5Z" />
+        </svg>
+      </button>
+      <button id="market-btn" class="hud-btn" type="button" aria-label="시장" title="시장">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 20v-8M9.5 20V4.5M15 20v-6.5M20.5 20V9" />
+        </svg>
+      </button>
+      <button id="skin-btn" class="hud-btn" type="button" aria-label="스킨" title="스킨">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.4" />
+          <path d="M4.2 9.4c4.2 1.1 11.4 1.1 15.6-1M6.2 17.4c3.2-3.1 9.2-4.1 12.6-1.2" />
+        </svg>
+      </button>
+      <button id="inv-btn" class="hud-btn" type="button" aria-label="인벤토리" title="인벤토리">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3.2l9 4.9-9 4.9-9-4.9 9-4.9Z" />
+          <path d="M3 12.2l9 4.9 9-4.9M3 16.3l9 4.9 9-4.9" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="play-area">
+      <div class="planet-stage">
+        <div id="asteroid-field" class="asteroid-field" aria-hidden="true"></div>
+
+        <button id="earth-btn" class="earth-btn" type="button" aria-label="행성 누르기">
+          <svg class="toon-earth" viewBox="0 0 200 200" aria-hidden="true">
+            <use id="planet-use" href="#planet-earth" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="scoreboard" class="scoreboard">
+        <span id="score" class="score" aria-live="polite">0</span>
+      </div>
+
+      <div id="equip-slots" class="equip-slots" aria-label="장착한 소행성 슬롯"></div>
+
+      <p class="play-hint">행성을 눌러보세요</p>
+    </div>
+
+    <button id="back-btn" class="back-btn" type="button">처음으로</button>
+
+    <button id="reset-btn" class="reset-btn" type="button" aria-label="게임 초기화">초기화</button>
+
+    <section id="skin-panel" class="panel" hidden aria-label="행성 스킨">
+      <div class="panel-head">
+        <h2>스킨</h2>
+        <button id="skin-close" class="panel-close" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div id="skin-grid" class="card-grid"></div>
+    </section>
+
+    <section id="shop-panel" class="panel" hidden aria-label="상점">
+      <div class="panel-head">
+        <h2>상점</h2>
+        <button id="shop-close" class="panel-close" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="shop-item">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <clipPath id="potionClip">
+              <circle cx="32" cy="38" r="16" />
+            </clipPath>
+          </defs>
+          <rect x="26" y="2" width="12" height="8" rx="2" fill="#c48a5b" stroke="#0e2233" stroke-width="3" />
+          <path d="M27,10 L37,10 L37,24 L47,38 A16,16 0 0 1 17,38 L27,24 Z" fill="#cfe9ff" stroke="#0e2233" stroke-width="3.5" stroke-linejoin="round" />
+          <g clip-path="url(#potionClip)">
+            <rect x="14" y="35" width="36" height="24" fill="#ff6fae" />
+          </g>
+          <circle cx="25" cy="30" r="3" fill="#ffffff" opacity="0.75" />
+        </svg>
+
+        <div class="shop-info">
+          <span class="shop-name">포션</span>
+          <span class="shop-desc">5분 동안 클릭 2배</span>
+          <span class="shop-price">100 운석</span>
+        </div>
+
+        <button id="buy-btn" class="buy-btn" type="button">구매</button>
+      </div>
+
+      <div class="shop-item">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <use href="#asteroid-epic" />
+        </svg>
+
+        <div class="shop-info">
+          <span class="shop-name">소행성 뽑기</span>
+          <span class="shop-desc">행성 주변을 도는 소행성 · 보유 <span id="ast-count">0</span> / 6</span>
+          <span class="shop-price">200 운석</span>
+          <span class="shop-odds">일반 50% · 희귀 30% · 에픽 10% · 전설 5% · 신화 3% · 우주 2%</span>
+        </div>
+
+        <button id="roll-btn" class="buy-btn" type="button">뽑기</button>
+      </div>
+    </section>
+
+    <section id="inv-panel" class="panel" hidden aria-label="인벤토리">
+      <div class="panel-head">
+        <h2>인벤토리</h2>
+        <button id="inv-close" class="panel-close" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <p class="inv-note">소행성은 최대 3개까지 장착됩니다 · <span id="inv-equipped">0</span> / 3</p>
+
+      <div id="inv-grid" class="card-grid"></div>
+    </section>
+
+    <section id="market-panel" class="panel" hidden aria-label="행성 시장">
+      <div class="panel-head">
+        <h2>시장</h2>
+        <button id="market-close" class="panel-close" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <p class="market-note">
+        행성마다 시세가 5분마다 오르내립니다. 싸게 사서 비쌀 때 팔면 코인이 남습니다.<br />
+        터치로 모은 수량도 전부 팔 수 있고, 다 팔아도 수집한 스킨은 도감에 남습니다.<br />
+        행성을 누르면 그 행성의 시세 그래프가 열립니다.<br />
+        다음 시세 변동까지 <span id="market-timer">05:00</span>
+      </p>
+
+      <div id="market-list" class="market-list"></div>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <div id="buff-chip" class="buff-chip" role="status">
+      <span>2배</span>
+      <span id="buff-time">05:00</span>
+    </div>
+
+    <div class="meteor-hud" aria-label="운석 화폐">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M30,28 L6,20 L14,32 L4,36 L30,40 Z" fill="#ffb347" />
+        <path d="M28,31 L12,27 L17,33 L11,36 L28,38 Z" fill="#ffe08a" />
+        <circle cx="40" cy="34" r="15" fill="#8d8f96" stroke="#0e2233" stroke-width="4" />
+        <circle cx="35" cy="29" r="3.4" fill="#6f727a" />
+        <circle cx="45" cy="38" r="2.6" fill="#6f727a" />
+        <circle cx="41" cy="24" r="2" fill="#6f727a" />
+      </svg>
+      <span id="meteor-count">0</span>
+      <span class="unit">운석</span>
+    </div>
+  </main>
+
+  <!-- 소행성 뽑기 컷씬 -->
+  <div id="cutscene" class="cutscene" hidden role="dialog" aria-label="소행성 획득">
+    <div class="cutscene-streak" aria-hidden="true"></div>
+
+    <div class="cutscene-reveal">
+      <div id="cutscene-glow" class="cutscene-glow" aria-hidden="true"></div>
+      <div id="cutscene-icon" class="cutscene-icon" aria-hidden="true"></div>
+      <p id="cutscene-rank" class="cutscene-rank"></p>
+      <p id="cutscene-name" class="cutscene-name"></p>
+    </div>
+
+    <p class="cutscene-hint">화면을 누르면 계속</p>
+  </div>
+
+  <!-- 카드 · 궤도 · 슬롯 · 아이콘 템플릿 (문자열 조립 대신 복제해서 사용) -->
+  <template id="tpl-card">
+    <button class="card" type="button">
+      <svg viewBox="0 0 200 200" aria-hidden="true"><use href="" /></svg>
+      <span class="card-title" data-field="title"></span>
+      <span class="card-meta" data-field="meta"></span>
+      <span class="card-meta" data-field="meta"></span>
+    </button>
+  </template>
+
+  <template id="tpl-orbit">
+    <div class="asteroid-orbit">
+      <div class="asteroid">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><use href="" /></svg>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-slot">
+    <div class="equip-slot">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><use href="" /></svg>
+    </div>
+  </template>
+
+  <template id="tpl-asteroid-icon">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><use href="" /></svg>
+  </template>
+
+  <script>
+  /* ---------- DOM ---------- */
+  const el = (id) => document.getElementById(id);
+
+  const startScreen = el('start-screen');
+  const gameScreen = el('game-screen');
+  const startBtn = el('start-btn');
+  const backBtn = el('back-btn');
+  const resetBtn = el('reset-btn');
+  const earthBtn = el('earth-btn');
+  const scoreboard = el('scoreboard');
+  const scoreEl = el('score');
+  const meteorEl = el('meteor-count');
+  const planetUse = el('planet-use');
+  const buffChip = el('buff-chip');
+  const buffTime = el('buff-time');
+  const toastEl = el('toast');
+  const asteroidField = el('asteroid-field');
+  const equipSlots = el('equip-slots');
+
+  const buyBtn = el('buy-btn');
+  const rollBtn = el('roll-btn');
+  const astCount = el('ast-count');
+  const invEquipped = el('inv-equipped');
+
+  const cutscene = el('cutscene');
+  const cutIcon = el('cutscene-icon');
+  const cutGlow = el('cutscene-glow');
+  const cutRank = el('cutscene-rank');
+  const cutName = el('cutscene-name');
+
+  const templates = {
+    card: el('tpl-card'),
+    orbit: el('tpl-orbit'),
+    slot: el('tpl-slot'),
+    asteroidIcon: el('tpl-asteroid-icon')
+  };
+
+  const roomChip = el('room-chip');
+  const roomInput = el('room-code');
+  const createRoomBtn = el('create-room');
+  const joinRoomBtn = el('join-room');
+
+  /* 함께 플레이 상태 (방에 들어가면 점수·운석·행성을 서버와 공유) */
+  const net = {
+    active: false,
+    code: '',
+    players: 0,
+    signature: '',
+    queue: 0,
+    sending: false,
+    timer: null,
+    flushTimer: null,
+    clientId: sessionStorage.getItem('room-client') || Math.random().toString(36).slice(2, 10)
+  };
+  sessionStorage.setItem('room-client', net.clientId);
+
+  /* 패널은 같은 구조(헤더 + 닫기 + 내용)를 공유한다 */
+  const panels = {
+    skin: { panel: el('skin-panel'), btn: el('skin-btn'), close: el('skin-close'), grid: el('skin-grid') },
+    shop: { panel: el('shop-panel'), btn: el('shop-btn'), close: el('shop-close') },
+    inv: { panel: el('inv-panel'), btn: el('inv-btn'), close: el('inv-close'), grid: el('inv-grid') },
+    market: { panel: el('market-panel'), btn: el('market-btn'), close: el('market-close') }
+  };
+
+  /* ---------- 데이터 ---------- */
+  const STORAGE_KEY = 'planet-skin-save-v1';
+  const POTION_COST = 100;
+  const POTION_MS = 5 * 60 * 1000; /* 5분 */
+  const ASTEROID_COST = 200;
+  const MAX_EQUIPPED_ASTEROIDS = 3;
+
+  /* score / meteors: 클릭당 추가량, drop: 획득 확률 보정(소수) */
+  const PLANETS = [
+    { id: 'mercury', name: '수성', score: 1, meteors: 0, drop: 0 },
+    { id: 'venus', name: '금성', score: 0, meteors: 1, drop: 0 },
+    { id: 'earth', name: '지구', score: 0, meteors: 0, drop: 0 },
+    { id: 'mars', name: '화성', score: 0, meteors: 0, drop: 0.005 },
+    { id: 'jupiter', name: '목성', score: 2, meteors: 0, drop: 0 },
+    { id: 'saturn', name: '토성', score: 0, meteors: 2, drop: 0 },
+    { id: 'uranus', name: '천왕성', score: 0, meteors: 0, drop: 0.003 },
+    { id: 'neptune', name: '해왕성', score: 1, meteors: 1, drop: 0 }
+  ];
+
+  /* ---------- 행성 시세 (기준가 · 변동 범위) ---------- */
+  const MARKET_BASE = {
+    mercury: 120, venus: 260, earth: 100, mars: 420,
+    jupiter: 340, saturn: 640, uranus: 780, neptune: 950
+  };
+  const MARKET_TICK_MS = 5 * 60 * 1000; /* 5분 */
+  const MARKET_GAP = 0.16;   /* 5분마다 최대 ±16% */
+  const MARKET_FLOOR = 0.5;  /* 기준가의 절반까지 하락 */
+  const MARKET_CEIL = 2;     /* 기준가의 두 배까지 상승 */
+
+  const freshPlanetCounts = () => Object.fromEntries(
+    PLANETS.map((planet) => [planet.id, planet.id === 'earth' ? 1 : 0])
+  );
+
+  const freshMarket = () => Object.fromEntries(
+    PLANETS.map((planet) => [
+      planet.id,
+      { price: MARKET_BASE[planet.id], prev: MARKET_BASE[planet.id] }
+    ])
+  );
+
+  const MARKET_HISTORY_MAX = 48; /* 최근 48회(5분 간격) 기록 */
+  const MARKET_HISTORY_SEED = 12; /* 시작할 때 미리 채워 두는 지난 시세 */
+
+  /* 기준가에서 거꾸로 걸어가며 지난 시세를 만든다 (처음부터 그래프가 보이도록) */
+  function seedHistory(base) {
+    const points = [base];
+    let price = base;
+
+    while (points.length < MARKET_HISTORY_SEED) {
+      const drift = (price - base) * 0.12;
+      const noise = price * (Math.random() - 0.5) * MARKET_GAP * 2;
+      price = Math.round(price + drift + noise);
+      price = Math.max(
+        Math.round(base * MARKET_FLOOR),
+        Math.min(Math.round(base * MARKET_CEIL), price)
+      );
+      if (!Number.isFinite(price) || price < 10) price = base;
+      points.unshift(price);
+    }
+
+    return points;
+  }
+
+  const freshHistory = () => Object.fromEntries(
+    PLANETS.map((planet) => [planet.id, seedHistory(MARKET_BASE[planet.id])])
+  );
+
+  /* 등급별 소행성 (rate 합 = 100) */
+  const ASTEROIDS = [
+    { id: 'normal', rank: '일반', name: '조약돌', rate: 50, size: 16,
+      score: 1, meteors: 0, drop: 0, potion: 0 },
+    { id: 'rare', rank: '희귀', name: '서리파편', rate: 30, size: 18,
+      score: 0, meteors: 1, drop: 0, potion: 0 },
+    { id: 'epic', rank: '에픽', name: '보랏빛 결정', rate: 10, size: 20,
+      score: 0, meteors: 0, drop: 0.002, potion: 0 },
+    { id: 'legendary', rank: '전설', name: '황금 균열', rate: 5, size: 21,
+      score: 0, meteors: 0, drop: 0, potion: 30000 },
+    { id: 'mythic', rank: '신화', name: '핏빛 가시', rate: 3, size: 23,
+      score: 2, meteors: 0, drop: 0, potion: 0 },
+    { id: 'cosmic', rank: '우주', name: '성운 고리', rate: 2, size: 25,
+      score: 0, meteors: 1, drop: 0.001, potion: 0 }
+  ];
+
+  const RANK_COLORS = {
+    normal: '#a39788',
+    rare: '#7fb8e8',
+    epic: '#a86bff',
+    legendary: '#ffb347',
+    mythic: '#e0475c',
+    cosmic: '#8fd8ff'
+  };
+
+  /* ---------- 상태 ---------- */
+  const state = {
+    owned: new Set(['earth']),
+    equippedPlanet: 'earth',
+    score: 0,
+    meteors: 0,
+    buffUntil: 0, /* 포션 종료 시각 (ms) */
+    coins: 1000,
+    planetCounts: freshPlanetCounts(),
+    market: freshMarket(),
+    history: freshHistory(),
+    asteroidCounts: Object.fromEntries(ASTEROIDS.map((a) => [a.id, 0])),
+    equippedAsteroids: []
+  };
+
+  let toastTimer = null;
+  let cutRevealTimer = null;
+  let cutCloseTimer = null;
+
+  /* ---------- 작은 도우미 ---------- */
+  const cloneTemplate = (template) => template.content.firstElementChild.cloneNode(true);
+  const byId = (list, id) => list.find((item) => item.id === id);
+  const isNumber = (value) => typeof value === 'number' && isFinite(value);
+  const toCount = (value, fallback) => (isNumber(value) && value > 0 ? Math.floor(value) : fallback);
+  const isPotionActive = () => state.buffUntil > Date.now();
+
+  const emptyBonuses = () => ({ score: 0, meteors: 0, drop: 0, potion: 0 });
+  const planetBonus = () => byId(PLANETS, state.equippedPlanet) || byId(PLANETS, 'earth');
+  const asteroidBonuses = () => sumBonuses(state.equippedAsteroids.map((id) => byId(ASTEROIDS, id)));
+
+  function sumBonuses(items) {
+    return items.reduce((total, item) => {
+      if (!item) return total;
+      total.score += item.score || 0;
+      total.meteors += item.meteors || 0;
+      total.drop += item.drop || 0;
+      total.potion += item.potion || 0;
+      return total;
+    }, emptyBonuses());
+  }
+
+  function formatBonuses(bonus, fallback) {
+    const parts = [];
+    if (bonus.score) parts.push('점수 +' + bonus.score);
+    if (bonus.meteors) parts.push('운석 +' + bonus.meteors);
+    if (bonus.drop) parts.push('획득률 +' + (bonus.drop * 100).toFixed(1) + '%p');
+    if (bonus.potion) parts.push('포션 +' + Math.round(bonus.potion / 1000) + 's');
+    return parts.length > 0 ? parts.join(' · ') : fallback;
+  }
+
+  const asteroidTypeCount = () =>
+    ASTEROIDS.filter((a) => (state.asteroidCounts[a.id] || 0) > 0).length;
+
+  function restartAnimation(node, className) {
+    node.classList.remove(className);
+    void node.offsetWidth; /* 애니메이션 재시작 */
+    node.classList.add(className);
+  }
+
+  function addScore(amount) {
+    state.score += amount;
+    scoreEl.textContent = String(state.score);
+  }
+
+  function addMeteors(amount) {
+    state.meteors += amount;
+    meteorEl.textContent = String(state.meteors);
+  }
+
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('is-show'), 1900);
+  }
+
+  /* ---------- 저장 / 불러오기 ---------- */
+  function saveState() {
+    if (net.active) return; /* 방 상태는 서버가 저장한다 */
+
+    const data = {
+      owned: [...state.owned],
+      equipped: state.equippedPlanet,
+      score: state.score,
+      meteors: state.meteors,
+      coins: state.coins,
+      planetCounts: state.planetCounts,
+      market: state.market,
+      history: state.history,
+      buffUntil: state.buffUntil,
+      asteroids: state.asteroidCounts,
+      equippedAsteroids: state.equippedAsteroids.slice()
+    };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (error) {
+      /* 시크릿 모드 등 저장이 막힌 환경에서는 조용히 넘어간다 */
+    }
+  }
+
+  function readSave() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function loadState() {
+    const saved = readSave();
+    if (!saved || typeof saved !== 'object') return;
+
+    /* 저장본 내용으로 새로 채운다 (다 팔아 버린 지구도 되살리지 않음) */
+    state.owned = new Set();
+    state.planetCounts = Object.fromEntries(PLANETS.map((planet) => [planet.id, 0]));
+
+    if (Array.isArray(saved.owned)) {
+      saved.owned.forEach((id) => {
+        if (byId(PLANETS, id)) state.owned.add(id);
+      });
+    }
+    if (!saved.planetCounts) state.owned.add('earth'); /* 예전 저장본만 지구 보장 */
+
+    state.score = toCount(saved.score, 0);
+    state.meteors = toCount(saved.meteors, 0);
+    if (isNumber(saved.buffUntil)) state.buffUntil = saved.buffUntil;
+
+    /* 구버전 세이브(배열)도 개수로 변환해서 호환 */
+    if (Array.isArray(saved.asteroids)) {
+      saved.asteroids.forEach((id) => {
+        if (state.asteroidCounts[id] !== undefined) state.asteroidCounts[id] += 1;
+      });
+    } else if (saved.asteroids && typeof saved.asteroids === 'object') {
+      Object.keys(state.asteroidCounts).forEach((id) => {
+        state.asteroidCounts[id] = toCount(saved.asteroids[id], 0);
+      });
+    }
+
+    if (Array.isArray(saved.equippedAsteroids)) {
+      saved.equippedAsteroids.forEach((id) => {
+        const ownedCount = state.asteroidCounts[id] || 0;
+        if (ownedCount > 0 &&
+            !state.equippedAsteroids.includes(id) &&
+            state.equippedAsteroids.length < MAX_EQUIPPED_ASTEROIDS) {
+          state.equippedAsteroids.push(id);
+        }
+      });
+    }
+
+    if (isNumber(saved.coins)) state.coins = Math.max(0, Math.floor(saved.coins));
+
+    if (saved.planetCounts && typeof saved.planetCounts === 'object') {
+      PLANETS.forEach((planet) => {
+        state.planetCounts[planet.id] = toCount(saved.planetCounts[planet.id], 0);
+      });
+    } else {
+      /* 시장 이전 저장본: 이미 모은 행성은 1개 보유로 옮긴다 */
+      state.owned.forEach((id) => {
+        if (state.planetCounts[id] !== undefined) state.planetCounts[id] = 1;
+      });
+    }
+
+    if (saved.market && typeof saved.market === 'object') {
+      PLANETS.forEach((planet) => {
+        const quote = saved.market[planet.id];
+        if (!quote || !isNumber(quote.price)) return;
+        const price = Math.max(10, Math.round(quote.price));
+        state.market[planet.id] = {
+          price,
+          prev: isNumber(quote.prev) ? Math.max(10, Math.round(quote.prev)) : price
+        };
+      });
+    }
+
+    if (saved.history && typeof saved.history === 'object') {
+      PLANETS.forEach((planet) => {
+        const list = Array.isArray(saved.history[planet.id]) ? saved.history[planet.id] : [];
+        const clean = list.filter(isNumber).slice(-MARKET_HISTORY_MAX).map((price) => Math.round(price));
+        state.history[planet.id] = clean.length > 1
+          ? clean
+          : seedHistory(state.market[planet.id].price);
+      });
+    }
+
+    const savedPlanet = byId(PLANETS, saved.equipped);
+    if (savedPlanet && state.owned.has(savedPlanet.id)) {
+      state.equippedPlanet = savedPlanet.id;
+    }
+  }
+
+  /* ---------- 렌더링 ---------- */
+  function asteroidIcon(id) {
+    const node = cloneTemplate(templates.asteroidIcon);
+    node.querySelector('use').setAttribute('href', '#asteroid-' + id);
+    return node;
+  }
+
+  function createCard(options) {
+    const node = cloneTemplate(templates.card);
+    const metas = Array.from(node.querySelectorAll('[data-field="meta"]'));
+
+    node.querySelector('svg').setAttribute('viewBox', options.viewBox);
+    node.querySelector('use').setAttribute('href', options.icon);
+    node.querySelector('[data-field="title"]').textContent = options.title;
+    node.setAttribute('aria-label', options.label);
+
+    metas.forEach((meta, index) => {
+      const text = (options.meta && options.meta[index]) || '';
+      if (text) meta.textContent = text;
+      else meta.remove();
+    });
+
+    node.classList.toggle('is-locked', Boolean(options.locked));
+    node.classList.toggle('is-equipped', Boolean(options.equipped));
+    if (options.locked) node.disabled = true;
+
+    Object.assign(node.dataset, options.dataset || {});
+    return node;
+  }
+
+  function renderSkinGrid() {
+    panels.skin.grid.replaceChildren(...PLANETS.map((planet) => {
+      const owned = state.owned.has(planet.id);
+      const count = state.planetCounts[planet.id] || 0;
+      const effect = formatBonuses(planet, '기본');
+      const amount = owned ? '보유 ×' + count : '미보유';
+      return createCard({
+        viewBox: '0 0 200 200',
+        icon: '#planet-' + planet.id,
+        title: owned ? planet.name : '???',
+        meta: [effect, amount],
+        locked: !owned,
+        equipped: state.equippedPlanet === planet.id,
+        label: owned ? planet.name + ', ' + effect + ', ' + amount : '미보유 행성, ' + effect,
+        dataset: { planet: planet.id }
+      });
+    }));
+  }
+
+  function renderInventory() {
+    invEquipped.textContent = String(state.equippedAsteroids.length);
+
+    if (asteroidTypeCount() === 0) {
+      const note = document.createElement('p');
+      note.className = 'inv-empty';
+      note.textContent = '아직 소행성이 없습니다.';
+      note.append(document.createElement('br'), '상점에서 소행성을 뽑아보세요.');
+      panels.inv.grid.replaceChildren(note);
+      return;
+    }
+
+    panels.inv.grid.replaceChildren(...ASTEROIDS.map((asteroid) => {
+      const count = state.asteroidCounts[asteroid.id] || 0;
+      const equipped = state.equippedAsteroids.includes(asteroid.id);
+      const effect = formatBonuses(asteroid, '효과 없음');
+      const status = count === 0
+        ? '미보유'
+        : (equipped ? '장착 중' : '보관 중') + ' · ×' + count;
+
+      return createCard({
+        viewBox: '0 0 64 64',
+        icon: '#asteroid-' + asteroid.id,
+        title: asteroid.name,
+        meta: [asteroid.rank + ' · ' + effect, status],
+        locked: count === 0,
+        equipped: equipped,
+        label: asteroid.name + ', ' + asteroid.rank + ' 등급, ' + effect + ', ' + status,
+        dataset: { ast: asteroid.id }
+      });
+    }));
+  }
+
+  function renderShop() {
+    setButtonState(buyBtn, state.meteors >= POTION_COST, '구매', '운석 부족');
+    setButtonState(rollBtn, state.meteors >= ASTEROID_COST, '뽑기', '운석 부족');
+    astCount.textContent = String(asteroidTypeCount());
+  }
+
+  function setButtonState(button, enabled, label, disabledLabel) {
+    button.disabled = !enabled;
+    button.textContent = enabled ? label : disabledLabel;
+  }
+
+  /* 장착한 소행성을 행성 주변 궤도에 배치 */
+  function renderAsteroids() {
+    asteroidField.replaceChildren(...state.equippedAsteroids.map((id, index) => {
+      const meta = byId(ASTEROIDS, id);
+      const node = cloneTemplate(templates.orbit);
+
+      node.style.setProperty('--r', (40 + (index % 3) * 4) + '%');
+      node.style.setProperty('--dur', (15 + (index % 4) * 3.5) + 's');
+      node.style.setProperty('--delay', -(index * 2.4) + 's');
+      node.style.setProperty('--dir', index % 2 === 0 ? 'normal' : 'reverse');
+      node.querySelector('.asteroid').style.setProperty('--size', (meta.size + (index % 2) * 2) + 'px');
+      node.querySelector('use').setAttribute('href', '#asteroid-' + id);
+      return node;
+    }));
+  }
+
+  /* 게임 화면 하단 3칸 슬롯 (빈 칸은 점선) */
+  function renderEquipSlots() {
+    const slots = [];
+
+    for (let index = 0; index < MAX_EQUIPPED_ASTEROIDS; index += 1) {
+      const id = state.equippedAsteroids[index];
+      const node = cloneTemplate(templates.slot);
+
+      if (id) {
+        node.classList.add('is-filled');
+        node.setAttribute('aria-label', byId(ASTEROIDS, id).name + ' 장착');
+        node.querySelector('use').setAttribute('href', '#asteroid-' + id);
+      } else {
+        node.setAttribute('aria-label', '빈 슬롯');
+        node.querySelector('svg').remove();
+      }
+      slots.push(node);
+    }
+
+    equipSlots.replaceChildren(...slots);
+  }
+
+  function renderAsteroidViews() {
+    renderAsteroids();
+    renderEquipSlots();
+  }
+
+  function renderAll() {
+    planetUse.setAttribute('href', '#planet-' + state.equippedPlanet);
+    scoreEl.textContent = String(state.score);
+    meteorEl.textContent = String(state.meteors);
+    renderSkinGrid();
+    renderAsteroidViews();
+    renderInventory();
+    renderShop();
+    updateCoinUI();
+    if (!panels.market.panel.hidden) renderMarket();
+    updateBuffUI();
+  }
+
+  function updateBuffUI() {
+    const left = state.buffUntil - Date.now();
+    if (left <= 0) {
+      buffChip.classList.remove('is-on');
+      return;
+    }
+    const seconds = Math.ceil(left / 1000);
+    buffTime.textContent =
+      String(Math.floor(seconds / 60)).padStart(2, '0') + ':' +
+      String(seconds % 60).padStart(2, '0');
+    buffChip.classList.add('is-on');
+  }
+
+  /* ---------- 행성 시장 (시세 · 매수/매도) ---------- */
+  const coinEl = el('coin-count');
+  const marketList = el('market-list');
+  const marketTimer = el('market-timer');
+  const marketRows = new Map();
+  let marketNextAt = Date.now() + MARKET_TICK_MS;
+
+  const formatCoins = (value) => Math.round(value).toLocaleString('ko-KR');
+
+  function readQuantity(input) {
+    const value = Math.floor(Number(input && input.value));
+    return Number.isFinite(value) && value > 0 ? Math.min(value, 9999) : 1;
+  }
+
+  function updateCoinUI() {
+    coinEl.textContent = formatCoins(state.coins);
+  }
+
+  function buildMarketRows() {
+    marketRows.clear();
+
+    marketList.replaceChildren(...PLANETS.map((planet) => {
+      const node = document.createElement('div');
+      node.className = 'market-row';
+      node.dataset.planet = planet.id;
+      node.innerHTML =
+        '<div class="market-top">' +
+          '<svg viewBox="0 0 200 200" aria-hidden="true"><use href="#planet-' + planet.id + '"></use></svg>' +
+          '<div class="market-info">' +
+            '<span class="market-name">' + planet.name + '</span>' +
+            '<span class="market-line">' +
+              '<span class="market-price"></span>' +
+              '<span class="market-change"></span>' +
+            '</span>' +
+            '<span class="market-own"></span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="market-trade">' +
+          '<input class="market-qty" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="' +
+            planet.name + ' 수량" />' +
+          '<button class="market-btn is-buy" type="button">사기</button>' +
+          '<button class="market-btn is-sell" type="button">팔기</button>' +
+          '<span class="market-total"></span>' +
+        '</div>' +
+        '<div class="market-chart" aria-hidden="true">' +
+          '<svg class="market-chart-svg" viewBox="0 0 300 88" preserveAspectRatio="none"></svg>' +
+          '<span class="market-chart-info"></span>' +
+        '</div>';
+
+      marketRows.set(planet.id, {
+        price: node.querySelector('.market-price'),
+        change: node.querySelector('.market-change'),
+        own: node.querySelector('.market-own'),
+        top: node.querySelector('.market-top'),
+        qty: node.querySelector('.market-qty'),
+        total: node.querySelector('.market-total'),
+        chart: node.querySelector('.market-chart'),
+        chartSvg: node.querySelector('.market-chart-svg'),
+        chartInfo: node.querySelector('.market-chart-info'),
+        buy: node.querySelector('.is-buy'),
+        sell: node.querySelector('.is-sell')
+      });
+
+      return node;
+    }));
+  }
+
+  function renderMarket() {
+    if (marketRows.size !== PLANETS.length) buildMarketRows();
+    updateCoinUI();
+
+    PLANETS.forEach((planet) => {
+      const row = marketRows.get(planet.id);
+      const quote = state.market[planet.id];
+      const count = state.planetCounts[planet.id] || 0;
+      const change = quote.prev ? (quote.price - quote.prev) / quote.prev : 0;
+
+      const qty = readQuantity(row.qty);
+      const total = quote.price * qty;
+
+      row.price.textContent = formatCoins(quote.price) + ' 코인';
+      row.own.textContent = state.owned.has(planet.id)
+        ? '보유 ×' + count + ' · 도감 등록'
+        : '미보유 · 사면 해금';
+
+      row.change.textContent = change === 0 ? '—'
+        : (change > 0 ? '▲ ' : '▼ ') + (Math.abs(change) * 100).toFixed(1) + '%';
+      row.change.classList.toggle('up', change > 0);
+      row.change.classList.toggle('down', change < 0);
+
+      row.total.textContent = '×' + qty + ' = ' + formatCoins(total) + ' 코인';
+      row.buy.disabled = !Number.isFinite(total) || state.coins < total;
+      row.buy.setAttribute('aria-label', planet.name + ' ' + qty + '개 사기, ' + formatCoins(total) + ' 코인');
+      row.sell.disabled = count < 1;
+      row.sell.setAttribute('aria-label', planet.name + ' ' + qty + '개 팔기, ' + formatCoins(total) + ' 코인');
+      row.sell.title = count < 1 ? '보유한 수량이 없습니다' : '';
+      if (openChartId === planet.id) drawChart(planet.id);
+    });
+  }
+
+  let openChartId = null;
+
+  function chartPoints(history) {
+    const min = Math.min(...history);
+    const max = Math.max(...history);
+    const span = Math.max(1, max - min);
+    return history.map((price, index) => {
+      const x = history.length === 1 ? 0 : (index / (history.length - 1)) * 296 + 2;
+      const y = 78 - ((price - min) / span) * 60;
+      return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+    });
+  }
+
+  function drawChart(id) {
+    const row = marketRows.get(id);
+    if (!row) return;
+
+    const history = state.history[id] || [];
+    const points = chartPoints(history);
+    const rising = points.length > 1 && history[history.length - 1] >= history[0];
+    const color = rising ? '#7ed957' : '#ff8080';
+
+    if (points.length < 2) {
+      row.chartSvg.innerHTML =
+        '<line x1="0" y1="48" x2="300" y2="48" stroke="' + color +
+        '" stroke-width="2" stroke-dasharray="6 6" opacity="0.5" />';
+      row.chartInfo.textContent = '기록 1회 · 5분마다 한 점씩 쌓입니다';
+      row.chartInfo.style.color = 'rgba(244, 244, 244, 0.45)';
+      return;
+    }
+
+    const line = points.map((point) => point[0] + ',' + point[1]).join(' ');
+    const area = '0,84 ' + line + ' 300,84';
+    const last = points[points.length - 1];
+    const min = Math.min(...history);
+    const max = Math.max(...history);
+    const rate = history[0] ? ((history[history.length - 1] - history[0]) / history[0]) * 100 : 0;
+
+    row.chartSvg.innerHTML =
+      '<polygon points="' + area + '" fill="' + color + '" opacity="0.14" />' +
+      '<polyline points="' + line + '" fill="none" stroke="' + color +
+        '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />' +
+      '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="3.2" fill="' + color + '" />';
+
+    row.chartInfo.textContent =
+      '최저 ' + formatCoins(min) + ' · 최고 ' + formatCoins(max) + ' · ' +
+      (rate >= 0 ? '+' : '') + rate.toFixed(1) + '% · ' + history.length + '회 기록';
+    row.chartInfo.style.color = color;
+  }
+
+  function toggleChart(id) {
+    openChartId = openChartId === id ? null : id;
+
+    marketRows.forEach((row, key) => {
+      const open = key === openChartId;
+      row.chart.classList.toggle('is-open', open);
+      row.chart.setAttribute('aria-hidden', open ? 'false' : 'true');
+      row.top.classList.toggle('is-open', open);
+      if (open) drawChart(key);
+    });
+
+    /* 펼침이 끝난 뒤에 그래프가 화면 안에 오도록 */
+    const opened = openChartId ? marketRows.get(openChartId) : null;
+    if (opened) {
+      setTimeout(() => {
+        if (!opened.chart.classList.contains('is-open')) return;
+        if (typeof opened.chart.scrollIntoView !== 'function') return;
+        opened.chart.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 300);
+    }
+  }
+
+  function buyPlanet(id, quantity) {
+    const planet = byId(PLANETS, id);
+    const quote = state.market[id];
+    if (!planet || !quote) return;
+
+    const qty = Math.max(1, Math.floor(Number(quantity) || 1));
+    const cost = quote.price * qty;
+
+    if (state.coins < cost) {
+      showToast('코인이 부족해요 · 필요 ' + formatCoins(cost) + ' 코인');
+      renderMarket();
+      return;
+    }
+
+    const isNew = !state.owned.has(id);
+    state.coins -= cost;
+    state.planetCounts[id] = (state.planetCounts[id] || 0) + qty;
+    state.owned.add(id);
+
+    renderSkinGrid();
+    showToast((isNew ? planet.name + ' 해금! · ' : planet.name + ' ') +
+      '×' + qty + ' 매수 · -' + formatCoins(cost) + ' 코인');
+    if (isNew && typeof planetBurst === 'function') planetBurst(id);
+
+    renderMarket();
+    saveState();
+  }
+
+  function sellPlanet(id, quantity) {
+    const planet = byId(PLANETS, id);
+    const quote = state.market[id];
+    const count = state.planetCounts[id] || 0;
+    if (!planet || !quote) return;
+
+    if (count < 1) {
+      showToast('팔 수 있는 수량이 없어요');
+      renderMarket();
+      return;
+    }
+
+    const wanted = Math.max(1, Math.floor(Number(quantity) || 1));
+    const qty = Math.min(count, wanted);
+    const earned = quote.price * qty;
+
+    state.planetCounts[id] = count - qty;
+    state.coins += earned;
+
+    showToast(planet.name + ' ×' + qty + ' 매도 · +' + formatCoins(earned) + ' 코인' +
+      (qty < wanted ? ' (최대 ' + qty + '개)' : ''));
+    renderSkinGrid();
+    renderMarket();
+    saveState();
+  }
+
+  /* 5초마다 시세가 오르내린다 (기준가 쪽으로 살짝 되돌아가는 랜덤워크) */
+  function tickMarket() {
+    PLANETS.forEach((planet) => {
+      const quote = state.market[planet.id];
+      const base = MARKET_BASE[planet.id];
+      const drift = (base - quote.price) * 0.1;
+      const noise = quote.price * (Math.random() - 0.5) * MARKET_GAP * 2;
+      const next = Math.round(quote.price + drift + noise);
+
+      quote.prev = quote.price;
+      quote.price = Math.max(10, Math.min(
+        Math.round(base * MARKET_CEIL),
+        Math.max(Math.round(base * MARKET_FLOOR), next)
+      ));
+
+      const history = state.history[planet.id];
+      history.push(quote.price);
+      if (history.length > MARKET_HISTORY_MAX) history.splice(0, history.length - MARKET_HISTORY_MAX);
+    });
+
+    marketNextAt = Date.now() + MARKET_TICK_MS;
+
+    if (!panels.market.panel.hidden) renderMarket();
+    else updateMarketTimer();
+    saveState();
+  }
+
+  function updateMarketTimer() {
+    const left = Math.max(0, marketNextAt - Date.now());
+    const seconds = Math.ceil(left / 1000);
+    marketTimer.textContent =
+      String(Math.floor(seconds / 60)).padStart(2, '0') + ':' +
+      String(seconds % 60).padStart(2, '0');
+  }
+
+  /* ---------- 게임 동작 ---------- */
+  function handlePlanetClick() {
+    const planet = planetBonus();
+    const asteroid = asteroidBonuses();
+    const multiplier = isPotionActive() ? 2 : 1;
+
+    addScore((1 + planet.score + asteroid.score) * multiplier);
+    addMeteors((1 + planet.meteors + asteroid.meteors) * multiplier);
+
+    restartAnimation(scoreboard, 'is-bump');
+
+    /* 함께 플레이: 클릭을 모아 서버에 보내고 결과는 동기화로 받는다 */
+    if (net.active) {
+      queueClick();
+      return;
+    }
+
+    /* 1% + 장착 보너스 확률로 미보유 행성 획득 */
+    if (Math.random() < 0.01 + planet.drop + asteroid.drop) grantRandomPlanet();
+
+    saveState();
+  }
+
+  function grantRandomPlanet() {
+    const won = PLANETS[Math.floor(Math.random() * PLANETS.length)];
+    const isNew = !state.owned.has(won.id);
+
+    if (isNew) state.owned.add(won.id);
+    state.planetCounts[won.id] = (state.planetCounts[won.id] || 0) + 1;
+
+    renderSkinGrid();
+    showToast(isNew ? won.name + ' 획득!' : won.name + ' +1 (중복 · 시장에서 팔 수 있어요)');
+    planetBurst(won.id);
+  }
+
+  function equipPlanet(id) {
+    if (net.active) {
+      roomAction('equipPlanet', { id });
+      return;
+    }
+
+    state.equippedPlanet = id;
+    planetUse.setAttribute('href', '#planet-' + id);
+    renderSkinGrid();
+    saveState();
+  }
+
+  /* 클릭으로 장착/해제 (최대 3개) */
+  function toggleAsteroid(id) {
+    if (!state.asteroidCounts[id]) return;
+
+    if (net.active) {
+      roomAction('toggleAsteroid', { id });
+      return;
+    }
+
+    const index = state.equippedAsteroids.indexOf(id);
+    if (index !== -1) {
+      state.equippedAsteroids.splice(index, 1);
+    } else if (state.equippedAsteroids.length >= MAX_EQUIPPED_ASTEROIDS) {
+      showToast('소행성은 최대 3개까지 장착할 수 있어요');
+      return;
+    } else {
+      state.equippedAsteroids.push(id);
+    }
+
+    renderAsteroidViews();
+    renderInventory();
+    saveState();
+  }
+
+  function rollAsteroid() {
+    let roll = Math.random() * 100;
+    for (const asteroid of ASTEROIDS) {
+      roll -= asteroid.rate;
+      if (roll < 0) return asteroid;
+    }
+    return ASTEROIDS[ASTEROIDS.length - 1];
+  }
+
+  function drawAsteroid() {
+    if (state.meteors < ASTEROID_COST) return;
+
+    if (net.active) {
+      roomAction('roll');
+      return;
+    }
+
+    addMeteors(-ASTEROID_COST);
+
+    const won = rollAsteroid();
+    state.asteroidCounts[won.id] += 1;
+
+    renderInventory();
+    renderShop();
+    saveState();
+    playCutscene(won);
+  }
+
+  function buyPotion() {
+    if (state.meteors < POTION_COST) return;
+
+    if (net.active) {
+      roomAction('buyPotion');
+      return;
+    }
+
+    addMeteors(-POTION_COST);
+    state.buffUntil = Math.max(Date.now(), state.buffUntil) + POTION_MS + asteroidBonuses().potion;
+
+    updateBuffUI();
+    renderShop();
+    saveState();
+    showToast('포션 사용! 5분간 클릭 2배');
+  }
+
+  /* ---------- 패널 ---------- */
+  function openPanel(name) {
+    closePanels();
+    if (name === 'skin') renderSkinGrid();
+    if (name === 'shop') renderShop();
+    if (name === 'inv') renderInventory();
+    if (name === 'market') renderMarket();
+    panels[name].panel.hidden = false;
+  }
+
+  function closePanel(name) {
+    panels[name].panel.hidden = true;
+    panels[name].btn.focus();
+  }
+
+  function openPanelName() {
+    return Object.keys(panels).find((name) => !panels[name].panel.hidden) || null;
+  }
+
+  function closePanels() {
+    Object.values(panels).forEach((panel) => { panel.panel.hidden = true; });
+  }
+
+  /* ---------- 컷씬 ---------- */
+  function playCutscene(asteroid) {
+    const color = RANK_COLORS[asteroid.id] || '#ffffff';
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    cutIcon.replaceChildren(asteroidIcon(asteroid.id));
+    cutGlow.style.background =
+      'radial-gradient(circle, ' + color + '66 0%, ' + color + '22 42%, transparent 70%)';
+    cutRank.textContent = asteroid.rank + ' 등급';
+    cutRank.style.color = color;
+    cutName.textContent = asteroid.name;
+
+    cutscene.hidden = false;
+    cutscene.classList.remove('is-playing', 'is-reveal');
+    void cutscene.offsetWidth; /* 애니메이션 재시작 */
+    cutscene.classList.add('is-playing');
+
+    clearTimeout(cutRevealTimer);
+    clearTimeout(cutCloseTimer);
+
+    cutRevealTimer = setTimeout(() => cutscene.classList.add('is-reveal'), reduceMotion ? 0 : 640);
+    cutCloseTimer = setTimeout(closeCutscene, reduceMotion ? 1400 : 2700);
+  }
+
+  function closeCutscene() {
+    clearTimeout(cutRevealTimer);
+    clearTimeout(cutCloseTimer);
+    cutscene.hidden = true;
+    cutscene.classList.remove('is-playing', 'is-reveal');
+  }
+
+  /* ---------- 화면 전환 ---------- */
+  /* 진행 상황을 모두 지우고 처음 상태로 되돌린다 */
+  function resetEverything() {
+    if (net.active) leaveRoom();
+
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+      /* 저장소를 쓸 수 없는 환경 */
+    }
+
+    state.owned = new Set(['earth']);
+    state.equippedPlanet = 'earth';
+    state.score = 0;
+    state.meteors = 0;
+    state.buffUntil = 0;
+    state.equippedAsteroids = [];
+    ASTEROIDS.forEach((asteroid) => {
+      state.asteroidCounts[asteroid.id] = 0;
+    });
+    state.coins = 1000;
+    state.planetCounts = freshPlanetCounts();
+    state.market = freshMarket();
+    state.history = freshHistory();
+
+    clearTimeout(toastTimer);
+    toastEl.classList.remove('is-show');
+    clearTimeout(cutRevealTimer);
+    clearTimeout(cutCloseTimer);
+    cutscene.hidden = true;
+
+    renderAll();
+    closePanels();
+    startScreen.classList.remove('is-hidden');
+    gameScreen.classList.remove('is-active');
+    startBtn.focus();
+  }
+
+  function startGame() {
+    if (startScreen.classList.contains('is-hidden')) return;
+    startScreen.classList.add('is-hidden');
+    gameScreen.classList.add('is-active');
+    startBtn.blur();
+  }
+
+  function resetGame() {
+    if (net.active) leaveRoom();
+
+    startScreen.classList.remove('is-hidden');
+    gameScreen.classList.remove('is-active');
+    closePanels();
+    startBtn.focus();
+  }
+
+  /* ---------- 함께 플레이 (공유 방) ---------- */
+  async function postRoom(path, payload) {
+    const response = await fetch('/api' + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ clientId: net.clientId, ...(payload || {}) })
+    });
+
+    if (response.status === 404) throw new Error('room-not-found');
+    if (!response.ok) throw new Error('http-' + response.status);
+    return response.json();
+  }
+
+  function updateRoomChip() {
+    roomChip.textContent = '함께 플레이 · ' + net.code + ' · ' + net.players + '명';
+  }
+
+  /* 서버 상태를 화면에 반영 (내용이 그대로면 숫자만 갱신) */
+  function applyRoomState(view, options) {
+    const applyNumbers = !options || options.numbers !== false;
+    const signature = JSON.stringify([
+      view.owned, view.equipped, view.asteroids, view.equippedAsteroids
+    ]);
+    const changed = signature !== net.signature;
+    net.signature = signature;
+
+    if (applyNumbers) {
+      state.score = view.score;
+      state.meteors = view.meteors;
+    }
+    state.buffUntil = view.buffUntil;
+    state.owned = new Set(view.owned);
+    state.equippedPlanet = view.equipped;
+    state.asteroidCounts = { ...view.asteroids };
+    state.equippedAsteroids = view.equippedAsteroids.slice();
+    if (view.players) net.players = view.players;
+
+    if (changed) {
+      renderAll();
+    } else {
+      scoreEl.textContent = String(state.score);
+      meteorEl.textContent = String(state.meteors);
+      renderShop();
+      updateBuffUI();
+    }
+
+    if (net.active) updateRoomChip();
+  }
+
+  function resetState() {
+    state.owned = new Set(['earth']);
+    state.equippedPlanet = 'earth';
+    state.score = 0;
+    state.meteors = 0;
+    state.buffUntil = 0;
+    state.coins = 1000;
+    state.planetCounts = freshPlanetCounts();
+    state.market = freshMarket();
+    state.history = freshHistory();
+    state.asteroidCounts = Object.fromEntries(ASTEROIDS.map((a) => [a.id, 0]));
+    state.equippedAsteroids = [];
+  }
+
+  function enterRoom(code, data) {
+    net.active = true;
+    net.code = code;
+    net.signature = '';
+    net.queue = 0;
+    net.sending = false;
+    applyRoomState(data.state);
+
+    roomChip.hidden = false;
+    roomInput.value = '';
+    history.replaceState(null, '', '#room=' + code);
+
+    clearInterval(net.timer);
+    net.timer = setInterval(syncRoom, 2000);
+
+    startGame();
+    showToast('함께 플레이 · 방 ' + code);
+  }
+
+  function leaveRoom() {
+    net.active = false;
+    net.code = '';
+    net.players = 0;
+    net.signature = '';
+    net.queue = 0;
+    net.sending = false;
+    clearInterval(net.timer);
+    clearTimeout(net.flushTimer);
+    net.timer = null;
+
+    roomChip.hidden = true;
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+
+    resetState();
+    loadState();
+    renderAll();
+  }
+
+  async function createRoom() {
+    createRoomBtn.disabled = true;
+    try {
+      const data = await postRoom('/rooms');
+      enterRoom(data.code, data);
+    } catch (error) {
+      showToast('방을 만들지 못했어요. 잠시 후 다시 시도해 주세요');
+    } finally {
+      createRoomBtn.disabled = false;
+    }
+  }
+
+  async function joinRoom(rawCode) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{4}$/.test(code)) {
+      showToast('방 코드는 4자리예요');
+      return;
+    }
+
+    try {
+      enterRoom(code, await postRoom('/rooms/' + code + '/join'));
+    } catch (error) {
+      showToast(error.message === 'room-not-found' ? '그런 방이 없어요' : '참여하지 못했어요');
+    }
+  }
+
+  async function syncRoom() {
+    if (!net.active) return;
+    try {
+      /* 아직 서버에 전송되지 않은 클릭이 있으면 점수는 낙관적 값을 유지 */
+      applyRoomState((await postRoom('/rooms/' + net.code + '/sync')).state, {
+        numbers: net.queue === 0
+      });
+    } catch (error) {
+      if (error.message !== 'room-not-found') return;
+      leaveRoom();
+      showToast('방이 종료됐어요');
+    }
+  }
+
+  /* 클릭은 묶어서 보내 요청 수를 줄인다 */
+  function queueClick() {
+    net.queue += 1;
+    clearTimeout(net.flushTimer);
+    net.flushTimer = setTimeout(flushClicks, 350);
+  }
+
+  async function flushClicks() {
+    if (!net.active || net.queue === 0 || net.sending) return;
+
+    net.sending = true;
+    const count = Math.min(net.queue, 25);
+
+    try {
+      const data = await postRoom('/rooms/' + net.code + '/action', { type: 'clicks', count });
+      net.queue -= count;
+      if (data.message) showToast(data.message);
+      applyRoomState(data.state);
+    } catch (error) {
+      net.sending = false;
+
+      if (error.message === 'room-not-found') {
+        leaveRoom();
+        showToast('방이 종료됐어요');
+        return;
+      }
+
+      /* 서버가 잠시 바쁘면 클릭을 버리지 않고 다시 보낸다 */
+      clearTimeout(net.flushTimer);
+      net.flushTimer = setTimeout(flushClicks, 900);
+      return;
+    }
+
+    net.sending = false;
+    if (net.queue > 0) flushClicks();
+  }
+
+  async function roomAction(type, payload) {
+    try {
+      const data = await postRoom('/rooms/' + net.code + '/action', { type, ...(payload || {}) });
+      applyRoomState(data.state);
+      if (data.message) showToast(data.message);
+      if (data.cutscene) playCutscene(byId(ASTEROIDS, data.cutscene));
+    } catch (error) {
+      if (error.message !== 'room-not-found') return;
+      leaveRoom();
+      showToast('방이 종료됐어요');
+    }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  Object.keys(panels).forEach((name) => {
+    panels[name].btn.addEventListener('click', () => openPanel(name));
+    panels[name].close.addEventListener('click', () => closePanel(name));
+  });
+
+  panels.skin.grid.addEventListener('click', (event) => {
+    const card = event.target.closest('.card');
+    if (!card || card.disabled) return;
+    equipPlanet(card.dataset.planet);
+  });
+
+  panels.inv.grid.addEventListener('click', (event) => {
+    const card = event.target.closest('.card');
+    if (!card || card.disabled) return;
+    toggleAsteroid(card.dataset.ast);
+  });
+
+  marketList.addEventListener('click', (event) => {
+    const button = event.target.closest('.market-btn');
+
+    if (button) {
+      const row = button.closest('.market-row');
+      if (!row) return;
+      const qty = readQuantity(row.querySelector('.market-qty'));
+      if (button.classList.contains('is-buy')) buyPlanet(row.dataset.planet, qty);
+      else sellPlanet(row.dataset.planet, qty);
+      return;
+    }
+
+    const top = event.target.closest('.market-top');
+    const row = top && top.closest('.market-row');
+    if (row) toggleChart(row.dataset.planet);
+  });
+
+  marketList.addEventListener('input', (event) => {
+    if (!event.target.classList.contains('market-qty')) return;
+    renderMarket();
+  });
+
+  createRoomBtn.addEventListener('click', createRoom);
+  joinRoomBtn.addEventListener('click', () => joinRoom(roomInput.value));
+  roomInput.addEventListener('input', () => { roomInput.value = roomInput.value.toUpperCase(); });
+  roomInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    joinRoom(roomInput.value);
+  });
+
+  earthBtn.addEventListener('click', handlePlanetClick);
+  buyBtn.addEventListener('click', buyPotion);
+  rollBtn.addEventListener('click', drawAsteroid);
+  cutscene.addEventListener('click', closeCutscene);
+  startBtn.addEventListener('click', startGame);
+  backBtn.addEventListener('click', resetGame);
+  resetBtn.addEventListener('click', resetEverything);
+
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (!cutscene.hidden) {
+        closeCutscene();
+        return;
+      }
+      const open = openPanelName();
+      if (open) {
+        closePanel(open);
+        return;
+      }
+    }
+
+    /* 시작 화면에서만 Enter/Space로 게임 시작 */
+    if (startScreen.classList.contains('is-hidden')) return;
+    if (event.target instanceof HTMLInputElement) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      startGame();
+    }
+  });
+
+  /* ---------- 행성 획득 이펙트 ---------- */
+  const BURST_THEMES = {
+    mercury: { c1: 'rgba(206, 199, 188, .8)', c2: '#cfc7ba',
+      bits: ['#cfc7ba', '#8d877d', '#efeae1'], shape: 'shard', count: 26, spread: 1.15, speed: 720 },
+    venus: { c1: 'rgba(255, 214, 138, .85)', c2: '#ffd88a',
+      bits: ['#ffd88a', '#ffb26b', '#f7f0d2'], shape: 'mist', count: 22, spread: 1, speed: 980 },
+    earth: { c1: 'rgba(120, 196, 255, .85)', c2: '#8fd4ff',
+      bits: ['#8fd4ff', '#7fe0a8', '#f2f7ff'], shape: 'spark', count: 30, spread: 1, speed: 820 },
+    mars: { c1: 'rgba(255, 138, 92, .9)', c2: '#ff8a5c',
+      bits: ['#ff8a5c', '#ff5f3d', '#ffd1a1'], shape: 'spark', count: 28, spread: .95, speed: 780 },
+    jupiter: { c1: 'rgba(240, 208, 164, .85)', c2: '#f0d0a4',
+      bits: ['#f0d0a4', '#c99a6b', '#fff3dd'], shape: 'streak', count: 22, spread: 1.25, speed: 900 },
+    saturn: { c1: 'rgba(255, 231, 178, .9)', c2: '#ffe7b2',
+      bits: ['#ffe7b2', '#e6c88f', '#fffaf0'], shape: 'ring', count: 24, spread: 1.2, speed: 1000 },
+    uranus: { c1: 'rgba(150, 240, 235, .85)', c2: '#96f0eb',
+      bits: ['#96f0eb', '#bfe9ff', '#e8fffd'], shape: 'shard', count: 24, spread: 1.05, speed: 860 },
+    neptune: { c1: 'rgba(132, 158, 255, .9)', c2: '#849eff',
+      bits: ['#849eff', '#6f8dff', '#b9c6ff'], shape: 'mist', count: 26, spread: 1.1, speed: 950 }
+  };
+
+  /* 행성을 얻는 순간, 그 행성 테마 색으로 잠깐 터졌다 사라진다 */
+  function planetBurst(id) {
+    const theme = BURST_THEMES[id] || BURST_THEMES.earth;
+    const host = document.querySelector('.planet-stage');
+    if (!host) return;
+
+    const layer = document.createElement('div');
+    layer.className = 'burst';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.setProperty('--c1', theme.c1);
+    layer.style.setProperty('--c2', theme.c2);
+
+    const flash = document.createElement('div');
+    flash.className = 'burst-flash';
+    layer.appendChild(flash);
+
+    if (theme.shape === 'ring') {
+      for (let index = 0; index < 2; index += 1) {
+        const ring = document.createElement('div');
+        ring.className = 'burst-ring';
+        ring.style.setProperty('--d', (index * 150) + 'ms');
+        layer.appendChild(ring);
+      }
+    }
+
+    for (let index = 0; index < theme.count; index += 1) {
+      const angle = (Math.PI * 2 * index) / theme.count + Math.random() * 0.55;
+      const distance = (50 + Math.random() * 76) * theme.spread;
+      const drift = theme.shape === 'mist' ? 26 : 0;
+      const bit = document.createElement('span');
+
+      bit.className = 'burst-bit';
+      if (theme.shape === 'shard' || theme.shape === 'ring') bit.classList.add('is-shard');
+      if (theme.shape === 'mist') bit.classList.add('is-mist');
+      if (theme.shape === 'streak') bit.classList.add('is-streak');
+
+      bit.style.setProperty('--tx', (Math.cos(angle) * distance).toFixed(1) + 'px');
+      bit.style.setProperty('--ty', (Math.sin(angle) * distance - drift).toFixed(1) + 'px');
+      bit.style.setProperty('--rot', Math.round(Math.random() * 220 - 110) + 'deg');
+      bit.style.setProperty('--s', (3 + Math.random() * 6).toFixed(1) + 'px');
+      bit.style.setProperty('--c', theme.bits[index % theme.bits.length]);
+      bit.style.setProperty('--dur', Math.round(theme.speed + Math.random() * 320) + 'ms');
+      bit.style.setProperty('--d', Math.round(Math.random() * 110) + 'ms');
+      layer.appendChild(bit);
+    }
+
+    host.appendChild(layer);
+    setTimeout(() => layer.remove(), 1800);
+  }
+
+  /* ---------- 시작 ---------- */
+  loadState();
+  renderAll();
+  setInterval(updateBuffUI, 500);
+  setInterval(tickMarket, MARKET_TICK_MS);
+  setInterval(updateMarketTimer, 1000);
+
+  /* 공유 링크(#room=XXXX)로 들어오면 그 방에 바로 참여 */
+  const initialRoom = (location.hash.match(/room=([A-Za-z0-9]{4})/) || [])[1];
+  if (initialRoom) joinRoom(initialRoom);
+</script>
+</body>
+</html>
