@@ -19,10 +19,11 @@ jobs:
           curl -fsS https://planet-yfzipx.freebuff.site/ -o files/test3.html
           git config user.name "planet-sync"
           git config user.email "planet-sync@users.noreply.github.com"
+          git checkout -B main
           git add files/test3.html
           if git diff --cached --quiet; then
             echo "변경 없음"
           else
             git commit -m "게임 test3.html 최신 게시본으로 동기화 (자동 터치 경고·정지)"
-            git push
+            git push origin main
           fi
