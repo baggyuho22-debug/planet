@@ -813,6 +813,37 @@
     color: rgba(244, 244, 244, 0.45);
   }
 
+  .inv-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .inv-reset {
+    flex: none;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #fff;
+    background: transparent;
+    border: 1px solid rgba(244, 244, 244, 0.34);
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  .inv-reset:hover,
+  .inv-reset:focus-visible {
+    color: #000;
+    background: #f4f4f4;
+    border-color: #f4f4f4;
+  }
+
+  .inv-reset:active { transform: translateY(1px); }
+
   .inv-empty {
     grid-column: 1 / -1;
     margin: 6px 0 0;
@@ -1824,6 +1855,74 @@
 }
 
 .chat-send:active { opacity: 0.75; }
+
+/* 자동 터치 경고 · 계정 정지 안내 (화면 전체를 덮는다) */
+.guard-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background: rgba(0, 0, 0, 0.94);
+  text-align: center;
+}
+
+.guard-overlay[hidden] { display: none; }
+
+.guard-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 320px;
+  align-items: center;
+}
+
+.guard-kicker {
+  margin: 0;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: #ff6b6b;
+}
+
+.guard-title {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  color: #fff;
+}
+
+.guard-text {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.75;
+  color: rgba(244, 244, 244, 0.6);
+  white-space: pre-line;
+}
+
+.guard-count {
+  margin: 4px 0 0;
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.guard-note {
+  margin: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+  color: rgba(244, 244, 244, 0.45);
+}
+
+.guard-overlay.is-ban .guard-kicker { color: #ffb347; }
+.guard-overlay.is-ban .guard-count { font-size: 1.5rem; }
+.guard-overlay.is-deleted .guard-kicker { color: #ff6b6b; }
+.guard-overlay.is-deleted .guard-title { color: #ff6b6b; }
 </style>
 </head>
 <body>
@@ -2607,7 +2706,10 @@
         <button id="inv-close" class="panel-close" type="button" aria-label="닫기">✕</button>
       </div>
 
-              <p class="inv-note">같은 소행성은 가진 개수만큼 장착됩니다 · <span id="inv-equipped">0</span> / 3</p>
+      <div class="inv-bar">
+        <p class="inv-note">같은 소행성은 가진 개수만큼 장착됩니다 · <span id="inv-equipped">0</span> / 3</p>
+        <button id="inv-reset" class="inv-reset" type="button">장착 초기화</button>
+      </div>
 
       <div id="inv-grid" class="card-grid"></div>
     </section>
@@ -2790,6 +2892,7 @@
     const rollBtn = el('roll-btn');
     const astCount = el('ast-count');
     const invEquipped = el('inv-equipped');
+    const invReset = el('inv-reset');
 
     const cutscene = el('cutscene');
     const cutFx = el('cutscene-fx');
@@ -3202,6 +3305,12 @@
 
     /* ---------- 게임 동작 ---------- */
     function handlePlanetClick() {
+      /* 자동 터치 경고로 앱이 멈춘 동안에는 반응하지 않는다 */
+      if (window.planetFrozen) return;
+
+      /* 계정 쪽 자동 터치 감지가 터치 시각을 모을 수 있게 알린다 */
+      if (typeof window.planetTap === 'function') window.planetTap();
+
       playClick();
 
       const planet = planetBonus();
@@ -3275,6 +3384,20 @@
       renderAsteroidViews();
       renderInventory();
       saveState();
+    }
+
+    /* 장착을 모두 풀고 처음부터 다시 고를 수 있게 한다 (보유 개수는 그대로) */
+    function resetEquippedAsteroids() {
+      if (!state.equippedAsteroids.length) {
+        showToast('장착한 소행성이 없어요');
+        return;
+      }
+
+      state.equippedAsteroids = [];
+      renderAsteroidViews();
+      renderInventory();
+      saveState();
+      showToast('장착을 초기화했어요 · 다시 선택하세요');
     }
 
     function rollAsteroid() {
@@ -4036,6 +4159,7 @@
     startBtn.addEventListener('click', startGame);
     backBtn.addEventListener('click', resetGame);
     soundBtn.addEventListener('click', toggleSound);
+    invReset.addEventListener('click', resetEquippedAsteroids);
 
     roomCreateBtn.addEventListener('click', createRoom);
     roomJoinBtn.addEventListener('click', openJoinModal);
@@ -4178,6 +4302,17 @@
       </div>
     </section>
 
+    <div id="guard-overlay" class="guard-overlay" hidden role="alertdialog" aria-modal="true"
+         aria-live="assertive" aria-label="자동 터치 알림">
+      <div class="guard-box">
+        <p class="guard-kicker" id="guard-kicker">자동 터치 감지</p>
+        <h2 class="guard-title" id="guard-title">잠시 멈춰 주세요</h2>
+        <p class="guard-text" id="guard-text">사람이 낼 수 없는 속도로 터치가 감지되었습니다.</p>
+        <p class="guard-count" id="guard-count">10</p>
+        <p class="guard-note" id="guard-note">경고 1 / 3</p>
+      </div>
+    </div>
+
   <script>
 /* ===== 계정 · 친구 (서버 연동) ===== */
 (() => {
@@ -4234,7 +4369,13 @@
     chatLog: document.getElementById('chat-log'),
     chatEmpty: document.getElementById('chat-empty'),
     chatForm: document.getElementById('chat-form'),
-    chatInput: document.getElementById('chat-input')
+    chatInput: document.getElementById('chat-input'),
+    guard: document.getElementById('guard-overlay'),
+    guardKicker: document.getElementById('guard-kicker'),
+    guardTitle: document.getElementById('guard-title'),
+    guardText: document.getElementById('guard-text'),
+    guardCount: document.getElementById('guard-count'),
+    guardNote: document.getElementById('guard-note')
   };
 
   let account = load();
@@ -4543,6 +4684,7 @@
         else if (error.code === 'too-many') setError('입력 횟수를 넘었습니다. 코드를 다시 받아 주세요');
         else if (error.code === 'no-code') setError('먼저 인증코드를 받아 주세요');
         else if (error.code === 'bad-password') setError('비밀번호는 4자 이상이어야 합니다');
+        else if (error.code === 'banned') setError(banText(error.data && error.data.until));
         else if (error.status === 0) setError('서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요');
         else setError('재설정에 실패했습니다. 잠시 후 다시 시도해 주세요');
       } finally {
@@ -4626,6 +4768,8 @@
         setError('전화번호를 확인해 주세요 (010-1234-5678)');
       } else if (error.code === 'bad-password') {
         setError('비밀번호는 4자 이상이어야 합니다');
+      } else if (error.code === 'banned') {
+        setError(banText(error.data && error.data.until));
       } else if (error.status === 0) {
         setError('서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요');
       } else {
@@ -4692,6 +4836,10 @@
     } catch (error) {
       if (error.status === 401) {
         resetAccount('계정 정보가 사라졌습니다. 다시 로그인해 주세요');
+        return;
+      }
+      if (error.status === 403 && error.code === 'banned') {
+        showBan(error.data && error.data.until);
         return;
       }
       if (error.status === 0 && !offlineNoted) {
@@ -4825,6 +4973,8 @@
     } catch (error) {
       if (error.status === 401) {
         resetAccount('계정 정보가 사라졌습니다. 다시 로그인해 주세요');
+      } else if (error.status === 403 && error.code === 'banned') {
+        showBan(error.data && error.data.until);
       } else if (error.code === 'not-friend') {
         closeChat();
         setMessage('친구만 채팅할 수 있습니다', true);
@@ -5014,6 +5164,176 @@
     if (digits.length >= 10) ui.phoneInput.value = formatPhone(digits);
   });
 
+  /* ---------- 자동 터치 감지 · 경고 · 정지 ---------- */
+  const GUARD_ON = false;        /* 자동 터치 감지는 보류 중 (기능을 켜려면 true) */
+  const TAP_REPORT_MS = 1000;    /* 이 간격으로 터치 시각을 서버에 모아 보낸다 */
+  const FREEZE_SECONDS = 10;     /* 경고 1번당 앱이 멈추는 시간 */
+  const WARNING_LIMIT = 3;       /* 3번이면 계정 정지 */
+
+  let tapBuffer = [];
+  let tapTimer = null;
+  let freezeTick = null;
+  let banTick = null;
+  let bannedUntil = 0;
+
+  /* 게임 쪽 행성 터치가 이 함수를 부른다 */
+  window.planetTap = function planetTap() {
+    if (bannedUntil || window.planetFrozen) return;
+    tapBuffer.push(Math.round(performance.now()));
+    if (tapBuffer.length > 400) tapBuffer.splice(0, tapBuffer.length - 400);
+  };
+
+  function banText(until) {
+    const left = Math.max(0, Number(until || 0) - Date.now());
+    if (!left) return '정지된 계정입니다';
+
+    const days = Math.floor(left / 86400000);
+    const hours = Math.floor((left % 86400000) / 3600000);
+    const mins = Math.floor((left % 3600000) / 60000);
+    const parts = [];
+    if (days) parts.push(days + '일');
+    if (!days && hours) parts.push(hours + '시간');
+    if (!days) parts.push(mins + '분');
+    return '정지된 계정입니다 · 남은 시간 ' + parts.join(' ');
+  }
+
+  function noteGuardResult(data) {
+    if (!data) return;
+    if (data.deleted) { showDeleted(); return; }
+    if (data.banUntil) { showBan(data.banUntil); return; }
+    if (data.warning) showWarning(data.warnings);
+  }
+
+  async function reportTaps() {
+    if (!account || !account.token || bannedUntil || window.planetFrozen) return;
+    if (tapBuffer.length < 6) return;
+
+    const taps = tapBuffer;
+    tapBuffer = [];
+
+    try {
+      noteGuardResult(await api('/guard/clicks', { token: account.token, taps }));
+    } catch (error) {
+      if (error.status === 403 && error.code === 'banned') showBan(error.data && error.data.until);
+    }
+  }
+
+  function startGuard() {
+    if (!GUARD_ON || tapTimer) return;
+    tapTimer = setInterval(reportTaps, TAP_REPORT_MS);
+  }
+
+  function showWarning(count) {
+    if (!ui.guard) return;
+
+    clearInterval(freezeTick);
+    window.planetFrozen = true;
+
+    ui.guard.hidden = false;
+    ui.guard.className = 'guard-overlay is-warning';
+    ui.guardKicker.textContent = '자동 터치 감지';
+    ui.guardTitle.textContent = '잠시 멈춰 주세요';
+    ui.guardText.textContent =
+      '사람이 낼 수 없는 속도로 터치가 감지되었습니다.\n' +
+      FREEZE_SECONDS + '초 동안 앱이 멈춥니다.';
+    ui.guardNote.textContent =
+      '경고 ' + count + ' / ' + WARNING_LIMIT +
+      (count + 1 >= WARNING_LIMIT ? ' · 다음 경고에서 정지됩니다' : ' · 3번이면 계정이 정지됩니다');
+
+    let left = FREEZE_SECONDS;
+    ui.guardCount.hidden = false;
+    ui.guardCount.textContent = String(left);
+
+    freezeTick = setInterval(() => {
+      left -= 1;
+      ui.guardCount.textContent = String(Math.max(0, left));
+      if (left <= 0) endFreeze();
+    }, 1000);
+  }
+
+  function endFreeze() {
+    clearInterval(freezeTick);
+    freezeTick = null;
+    window.planetFrozen = false;
+    if (!bannedUntil && ui.guard) ui.guard.hidden = true;
+  }
+
+  function banDaysLabel(until) {
+    const left = Math.max(0, until - Date.now());
+    if (left > 2 * 86400000) return '7일';
+    if (left > 86400000) return '3일';
+    return '1일';
+  }
+
+  function updateBanCount() {
+    const left = bannedUntil - Date.now();
+
+    if (left <= 0) {
+      clearInterval(banTick);
+      banTick = null;
+      bannedUntil = 0;
+      window.planetFrozen = false;
+      if (ui.guard) ui.guard.hidden = true;
+      refreshPresence();
+      return;
+    }
+
+    const seconds = Math.floor(left / 1000);
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+
+    ui.guardCount.textContent = (days > 0 ? days + '일 ' : '') +
+      String(hours).padStart(2, '0') + ':' +
+      String(mins).padStart(2, '0') + ':' +
+      String(secs).padStart(2, '0');
+  }
+
+  function showBan(until) {
+    if (!ui.guard) return;
+
+    bannedUntil = Number(until || 0) || (Date.now() + 86400000);
+    clearInterval(freezeTick);
+    clearInterval(banTick);
+    window.planetFrozen = true;
+
+    ui.guard.hidden = false;
+    ui.guard.className = 'guard-overlay is-ban';
+    ui.guardKicker.textContent = '계정 정지';
+    ui.guardTitle.textContent = '계정이 정지되었습니다';
+    ui.guardText.textContent =
+      '너무 빠른 자동 터치가 ' + WARNING_LIMIT + '번 확인되어 정지되었습니다.\n' +
+      '남은 시간이 지나면 다시 이용할 수 있습니다.';
+    ui.guardNote.textContent = '정지 기간 ' + banDaysLabel(bannedUntil) +
+      ' · 다음 정지는 더 길어집니다';
+    ui.guardCount.hidden = false;
+
+    updateBanCount();
+    banTick = setInterval(updateBanCount, 1000);
+  }
+
+  function showDeleted() {
+    if (!ui.guard) return;
+
+    bannedUntil = Number.MAX_SAFE_INTEGER;
+    clearInterval(freezeTick);
+    clearInterval(banTick);
+    window.planetFrozen = true;
+    stopLoop();
+    persist(null);
+
+    ui.guard.hidden = false;
+    ui.guard.className = 'guard-overlay is-deleted';
+    ui.guardKicker.textContent = '계정 삭제';
+    ui.guardTitle.textContent = '계정이 삭제되었습니다';
+    ui.guardText.textContent =
+      '자동 터치가 반복되어 계정이 삭제되었습니다.\n' +
+      '새로 시작하려면 페이지를 새로 고침해 주세요.';
+    ui.guardNote.textContent = '친구 목록과 대화 내용도 함께 삭제됩니다';
+    ui.guardCount.hidden = true;
+  }
+
   /* ---------- 코드 복사 ---------- */
   ui.copy.addEventListener('click', async () => {
     if (!account) return;
@@ -5032,6 +5352,7 @@
   });
 
   /* ---------- 시작 ---------- */
+  startGuard();
   setMode('signup');
   if (account && account.token) {
     ui.screen.hidden = true;
