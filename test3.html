@@ -639,6 +639,39 @@
     gap: 10px;
   }
 
+  /* 우측 상단 버튼은 글자 대신 아이콘만 쓴다 (화면 차지 최소화) */
+  .top-buttons .hud-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 2px 0 var(--edge);
+  }
+
+  .top-buttons .hud-btn svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    pointer-events: none;
+  }
+
+  .top-buttons .hud-btn[hidden],
+  .top-buttons .hud-btn svg[hidden] { display: none; }
+
+  /* 아이콘 버튼의 이름은 화면 낭독기에서만 읽힌다 */
+  .hud-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .hud-btn {
     padding: 10px 16px;
     font: inherit;
@@ -2248,12 +2281,71 @@
     </div>
 
     <div class="top-buttons">
-      <button id="skin-btn" class="hud-btn" type="button">스킨</button>
-      <button id="shop-btn" class="hud-btn" type="button">상점</button>
-      <button id="inv-btn" class="hud-btn" type="button">인벤토리</button>
-      <button id="friend-btn" class="hud-btn" type="button">친구</button>
-      <button id="sound-btn" class="hud-btn" type="button">소리 켜짐</button>
-      <button id="trade-btn" class="hud-btn" type="button" hidden>거래</button>
+      <button id="skin-btn" class="hud-btn" type="button" title="스킨" aria-label="스킨">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.2" />
+          <ellipse cx="12" cy="12" rx="3.4" ry="8.2" />
+          <path d="M3.9 9.6h16.2M3.9 14.4h16.2" />
+        </svg>
+        <span class="hud-sr">스킨</span>
+      </button>
+
+      <button id="shop-btn" class="hud-btn" type="button" title="상점" aria-label="상점">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.6 5.4h2.2l2.4 9.4h9.2l2.2-6.8H6.5" />
+          <circle cx="10" cy="18.4" r="1.3" />
+          <circle cx="16.8" cy="18.4" r="1.3" />
+        </svg>
+        <span class="hud-sr">상점</span>
+      </button>
+
+      <button id="inv-btn" class="hud-btn" type="button" title="인벤토리" aria-label="인벤토리">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4.6 8.6 12 5.2l7.4 3.4v6.8L12 18.8l-7.4-3.4z" />
+          <path d="M4.6 8.6 12 12l7.4-3.4M12 12v6.8" />
+        </svg>
+        <span class="hud-sr">인벤토리</span>
+      </button>
+
+
+
+      <button id="friend-btn" class="hud-btn" type="button" title="친구" aria-label="친구">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="9.4" cy="9.2" r="2.8" />
+          <path d="M4.4 18.4c0-2.6 2.2-4.2 5-4.2s5 1.6 5 4.2" />
+          <path d="M15.8 7.1a2.6 2.6 0 0 1 0 5" />
+          <path d="M16.8 14.4c1.9.4 3.3 1.8 3.3 4" />
+        </svg>
+        <span class="hud-sr">친구</span>
+      </button>
+
+      <button id="sound-btn" class="hud-btn" type="button" title="소리 켜짐" aria-label="소리 켜짐">
+        <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 10.2v3.6h3l4 3.2V7L8 10.2z" />
+          <path d="M15.4 9.4a4 4 0 0 1 0 5.2" />
+          <path d="M17.8 7.2a7.4 7.4 0 0 1 0 9.6" />
+        </svg>
+        <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+          <path d="M5 10.2v3.6h3l4 3.2V7L8 10.2z" />
+          <path d="M16 10.2 20 14.2M20 10.2 16 14.2" />
+        </svg>
+        <span class="hud-sr">소리</span>
+      </button>
+
+      <button id="trade-btn" class="hud-btn" type="button" title="거래" aria-label="거래" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 8.4h11.2l-3-3" />
+          <path d="M18 15.6H6.8l3 3" />
+        </svg>
+        <span class="hud-sr">거래</span>
+      </button>
     </div>
 
     <div class="play-area">
@@ -3284,7 +3376,14 @@
     }
 
     function updateSoundButton() {
-      soundBtn.textContent = soundMuted ? '소리 꺼짐' : '소리 켜짐';
+      const label = soundMuted ? '소리 꺼짐' : '소리 켜짐';
+      soundBtn.setAttribute('aria-label', label);
+      soundBtn.setAttribute('title', label);
+
+      const on = soundBtn.querySelector('.icon-sound-on');
+      const off = soundBtn.querySelector('.icon-sound-off');
+      if (on) on.hidden = soundMuted;
+      if (off) off.hidden = !soundMuted;
     }
 
     function toggleSound() {
